@@ -6,6 +6,7 @@
         "dev": "node log.js dev & webpack-dev-server --config webpack/config.js --open",
         "build": "node log.js build & webpack --config webpack/config.prod.js",
         "dev-nolog": "webpack-dev-server --config webpack/config.js --open",
+        "dev3d": "webpack-dev-server --config webpack/config.js --open /3d.html",
         "build-nolog": "webpack --config webpack/config.prod.js"
     },
     "repository": {
@@ -35,6 +36,7 @@
         "webpack-merge": "^5.10.0"
     },
     "dependencies": {
-        "phaser": "^3.88.2"
+        "phaser": "^3.88.2",
+        "three": "^0.170.0"
     }
 }

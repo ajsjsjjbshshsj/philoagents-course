@@ -5,7 +5,10 @@ import SocratesPortrait from './SocratesPortrait';
 import { showOpening } from '../socratesOpening';
 import { offerInscription } from './InscriptionCard';
 class DialogueManager {
-  constructor(scene) {
+  constructor(scene, { onClose, onEmotion, inlineHistory = false } = {}) {
+    this.onClose = onClose;
+    this.onEmotion = onEmotion;
+    this.inlineHistory = inlineHistory;
     // Core properties
     this.scene = scene;
     this.dialogueBox = null;
@@ -33,9 +36,9 @@ class DialogueManager {
     this.dialogueBox = dialogueBox;
     if(!this.hasSetupListeners)
     {
-      this.setupKeyboardListeners();
+      if (this.scene.input?.keyboard) this.setupKeyboardListeners();
       this.createChineseInput();
-      createHistoryPanel(this.scene);
+      this.history = createHistoryPanel(this.scene, this.inlineHistory ? this.portrait.root : null);
       this.hasSetupListeners = true;
     }
 
@@ -73,7 +76,7 @@ class DialogueManager {
 
     document.body.appendChild(input);
     this.chatInput = input;
-    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription);
+    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription, this.onEmotion);
 
     let composing = false;
     let lastCompositionEnd = 0;
@@ -117,7 +120,7 @@ class DialogueManager {
     });
 
     // 离开游戏场景时清理输入框
-    this.scene.events.once('shutdown', () => {
+    this.scene.events?.once('shutdown', () => {
       this.closeDialogue();
       this.portrait.destroy();
       input.remove();
@@ -146,7 +149,7 @@ class DialogueManager {
 
   async handleEnterKey() {
     if (this.currentMessage.trim() !== '') {
-      this.dialogueBox.show('...', true);
+      this.dialogueBox?.show('...', true);
       this.stopCursorBlink();
       
       if (this.activePhilosopher.defaultMessage) {
@@ -267,7 +270,7 @@ class DialogueManager {
     this.activePhilosopher = philosopher;
     if (philosopher.id === 'socrates') {
       this.scene.player?.body?.setVelocity(0);
-      this.dialogueBox.show('', true);
+      this.dialogueBox?.show('', true);
       this.isTyping = false;
       this.portrait.open(this.chatInput);
       const id = this.dialogueId;
@@ -298,7 +301,7 @@ class DialogueManager {
       this.chatInput.blur();
     }
 
-    this.dialogueBox.hide();
+    this.dialogueBox?.hide();
     this.isTyping = false;
     this.currentMessage = '';
     this.isStreaming = false;
@@ -307,10 +310,12 @@ class DialogueManager {
     this.dialogueId++;
     this.portrait.close();
     WebSocketApiService.disconnect();
+    if (this.inlineHistory) this.history.hide();
+    this.onClose?.();
   }
 
   isInDialogue() {
-    return this.dialogueBox && this.dialogueBox.isVisible();
+    return this.dialogueBox ? this.dialogueBox.isVisible() : !this.portrait.root.hidden;
   }
 
   continueDialogue() {

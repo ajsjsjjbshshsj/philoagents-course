@@ -3,7 +3,8 @@ export const portraitURL = emotion =>
   `assets/portraits/socrates/socrates-${emotions.includes(emotion) ? emotion : 'calm'}.png`;
 
 export default class SocratesPortrait {
-  constructor(onClose, onSelect) {
+  constructor(onClose, onSelect, onEmotion) {
+    this.onEmotion = onEmotion;
     this.root = document.createElement('section');
     this.root.className = 'socrates';
     this.root.hidden = true;
@@ -54,6 +55,7 @@ export default class SocratesPortrait {
 
   change(emotion) {
     const selected = emotions.includes(emotion) ? emotion : 'calm';
+    this.onEmotion?.(selected);
     this.images.forEach(image =>
       image.classList.toggle('active', image.dataset.emotion === selected));
   }

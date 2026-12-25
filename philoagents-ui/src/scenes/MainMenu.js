@@ -10,23 +10,30 @@ export class MainMenu extends Scene {
         this.add.image(510, 260, 'logo').setScale(0.55);
 
         const centerX = this.cameras.main.width / 2;
-        const startY = 470;
-        const buttonSpacing = 65;
+        const startY = 438;
+        const buttonSpacing = 58;
 
-        
     this.createButton(centerX, startY, t('play'), () => {
         this.scene.start('Game');
     });
 
+    // Three.js 3D 版是独立页面（3d.html），与 Phaser 版并存
     this.createButton(
         centerX, startY + buttonSpacing,
+        t('play3d'), () => {
+            window.location.href = '3d.html';
+        }
+    );
+
+    this.createButton(
+        centerX, startY + buttonSpacing * 2,
         t('instructions'), () => {
             this.showInstructions();
         }
     );
 
     this.createButton(
-        centerX, startY + buttonSpacing * 2,
+        centerX, startY + buttonSpacing * 3,
         t('support'), () => {
             window.open(
                 'https://github.com/neural-maze/philoagents-course',
@@ -36,7 +43,7 @@ export class MainMenu extends Scene {
     );
 
     this.createButton(
-        centerX, startY + buttonSpacing * 3,
+        centerX, startY + buttonSpacing * 4,
         t('language'), () => {
             toggleLanguage();
             this.scene.restart();

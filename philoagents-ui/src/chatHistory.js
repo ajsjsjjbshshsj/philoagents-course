@@ -2,7 +2,7 @@
 import ApiService from './services/ApiService';
 import { offerInscription } from './classes/InscriptionCard';
 
-export function createHistoryPanel(scene) {
+export function createHistoryPanel(scene, portrait = null) {
     // 聊天记录按钮
     const button = document.createElement('button');
     button.textContent = '📜 聊天记录';
@@ -75,7 +75,16 @@ export function createHistoryPanel(scene) {
     });
 
     panel.append(title, close, picker, messages);
-    document.body.append(button, panel);
+    if (portrait) {
+        button.removeAttribute('style');
+        button.className = 'history-toggle';
+        button.textContent = '历史对白';
+        panel.className = 'history-panel';
+        portrait.querySelector('header').insertBefore(button, portrait.querySelector('header button'));
+        portrait.append(panel);
+    } else {
+        document.body.append(button, panel);
+    }
 
     function addBubble(speaker, text, isPlayer, turn) {
         const shareable = picker.value === 'socrates';
@@ -143,18 +152,19 @@ export function createHistoryPanel(scene) {
 
     picker.addEventListener('change', loadHistory);
 
-    close.addEventListener('click', () => {
-        panel.style.display = 'none';
-    });
+    const hide = () => { panel.style.display = 'none'; };
+    close.addEventListener('click', hide);
 
     // 防止 HTML 面板中的按键影响人物移动
     panel.addEventListener('keydown', event => {
         event.stopPropagation();
+        if (event.key === 'Escape') hide();
     });
 
     // 离开游戏场景时清理 HTML 元素
-    scene.events.once('shutdown', () => {
+    scene.events?.once('shutdown', () => {
         button.remove();
         panel.remove();
     });
+    return { hide };
 }

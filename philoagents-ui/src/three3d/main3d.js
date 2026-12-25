@@ -1,0 +1,489 @@
+// 哲学小镇 3D 入口：第一人称漫游 + 点击/走近对话。
+// 与 Phaser 版并存：index.html 是 2D 版，3d.html 是本入口，后端接口共用。
+import * as THREE from 'three';
+import { distanceFocus } from './distanceFocus';
+import { buildHall } from './hall';
+import { PHILOSOPHERS } from './philosophers';
+import { createSocrates } from './socratesBillboard';
+import { buildWorld, buildPhilosopherFigure, DAY, DUSK } from './scene';
+import DialogueManager from '../classes/DialogueManager';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('scene');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = .95;
+
+const scene = new THREE.Scene();
+scene.background = DAY.sky.clone();
+scene.fog = new THREE.Fog(DAY.fog.clone(), 7, 61);
+
+const camera = new THREE.PerspectiveCamera(54, 1, 0.1, 400);
+
+const hemi = new THREE.HemisphereLight(DAY.hemiSky, DAY.hemiGround, DAY.hemiIntensity);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(DAY.sunColor, DAY.sunIntensity);
+sun.position.copy(DAY.sunPos);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -48;
+sun.shadow.camera.right = 48;
+sun.shadow.camera.top = 48;
+sun.shadow.camera.bottom = -48;
+sun.shadow.camera.far = 140;
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+scene.add(sun.target);
+
+const world = buildWorld(scene);
+const hall = buildHall(scene, world.colliders, canvas.dataset.hallModel, renderer);
+const drawFocused = distanceFocus(renderer, camera);
+
+const figures = new Map();
+PHILOSOPHERS.forEach((p) => {
+  const fig = p.id === 'socrates' ? createSocrates(p, renderer) : buildPhilosopherFigure(p);
+  scene.add(fig.group);
+  figures.set(p.id, { data: p, ...fig });
+});
+
+// ---------- 玩家状态 ----------
+const player = {
+  pos: new THREE.Vector3(0, 1.7, 22.6),
+  yaw: 0,
+  pitch: 0.055,
+};
+let overview = false;
+let dusk = false;
+let started = false;
+let autoWalk = null; // { target: Vector3, philosopherId }
+const keys = new Set();
+const joy = { x: 0, y: 0, active: false };
+
+function resize() {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+if ('ontouchstart' in window) document.body.classList.add('touch');
+
+const socrates = figures.get('socrates');
+world.drawBoard('哲学小镇', ['走近苏格拉底', '按空格交谈']);
+
+// ---------- 对话面板 ----------
+let active = null;
+const dialogue = new DialogueManager({
+  philosophers: [{ id: socrates.data.id, displayName: socrates.data.zh }],
+}, {
+  inlineHistory: true,
+  onEmotion: socrates.change,
+  onClose() {
+    active = null;
+    socrates.group.visible = true;
+    document.body.classList.remove('talking');
+    canvas.focus({ preventScroll: true });
+  },
+});
+dialogue.initialize();
+
+function openDialogue(p) {
+  if (!p || p.id !== 'socrates' || active) return;
+  active = p;
+  // Keep one visible face. The plane still tracks the emotion behind the portrait.
+  socrates.group.visible = false;
+  autoWalk = null;
+  keys.clear();
+  if (dragging && canvas.hasPointerCapture(dragging.id)) canvas.releasePointerCapture(dragging.id);
+  if (joy.active && joystick.hasPointerCapture(joy.id)) joystick.releasePointerCapture(joy.id);
+  if (document.pointerLockElement) document.exitPointerLock();
+  dragging = null;
+  joyEnd();
+  document.body.classList.add('talking');
+  dialogue.startDialogue(p);
+}
+
+$('approach').addEventListener('click', () => goTalk(socrates.data));
+
+function goTalk(p) {
+  if (p.id !== 'socrates' || active) return;
+  if (!started) startRoam();
+  if (overview) toggleOverview(false);
+  const target = new THREE.Vector3(p.pos[0], 1.7, p.pos[1]);
+  if (player.pos.distanceTo(target) <= 2.1) {
+    openDialogue(p);
+    return;
+  }
+  const waypoints = routeTo(target);
+  if (waypoints.length) autoWalk = { waypoints, philosopher: p };
+}
+
+// Search only on click. Use the same collision checks as walking, including the
+// hall's two doorways. Stop on the accessible side of the portrait.
+function routeTo(target) {
+  const start = player.pos.clone();
+  const queue = [start];
+  const parent = new Map([[start, null]]);
+  const visited = new Set();
+  const probe = new THREE.Vector3();
+  const free = point => {
+    collide(probe.copy(point));
+    return probe.distanceToSquared(point) < .00001;
+  };
+  const clear = (a, b) => {
+    const steps = Math.ceil(a.distanceTo(b) / .25);
+    const point = new THREE.Vector3();
+    for (let i = 1; i <= steps; i++) {
+      if (!free(point.lerpVectors(a, b, i / steps))) return false;
+    }
+    return true;
+  };
+  for (let i = 0; i < queue.length; i++) {
+    const point = queue[i];
+    const dest = point.clone().sub(target).setLength(1.8).add(target);
+    if (clear(point, dest)) {
+      const path = [dest];
+      let next = point;
+      while (parent.get(next)) {
+        const prev = parent.get(next);
+        if (!clear(prev, path[0])) path.unshift(next);
+        next = prev;
+      }
+      return path;
+    }
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const next = point.clone();
+      next.x += x * .5;
+      next.z += z * .5;
+      const id = Math.round(next.x * 2) * 256 + Math.round(next.z * 2);
+      if (visited.has(id)) continue;
+      visited.add(id);
+      if (free(next)) {
+        queue.push(next);
+        parent.set(next, point);
+      }
+    }
+  }
+  return [];
+}
+
+function faceToward(point) {
+  const dx = point.x - player.pos.x;
+  const dz = point.z - player.pos.z;
+  player.yaw = Math.atan2(dx, -dz);
+  player.pitch = -0.03;
+}
+
+// ---------- 输入：键盘 / 拖动环视 / 点击人物 / 摇杆 ----------
+window.addEventListener('keydown', (e) => {
+  if (active) {
+    if (e.key === 'Escape') dialogue.closeDialogue();
+    return;
+  }
+  if (!started || e.target.closest?.('input,select')) return;
+  if (e.target.closest?.('button,a') && e.code === 'Space' && !nearest) return;
+  keys.add(e.key.toLowerCase());
+  if (!overview && nearest && (e.key.toLowerCase() === 'e' || e.code === 'Space')) {
+    e.preventDefault();
+    if (!e.repeat) openDialogue(nearest);
+  }
+});
+window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+let dragging = null;
+canvas.addEventListener('pointerdown', (e) => {
+  if (active) return;
+  dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragging || overview) return;
+  const dx = e.clientX - dragging.x;
+  const dy = e.clientY - dragging.y;
+  dragging.moved += Math.abs(dx) + Math.abs(dy);
+  dragging.x = e.clientX;
+  dragging.y = e.clientY;
+  player.yaw += dx * 0.0042;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.0032, -0.9, 0.9);
+});
+canvas.addEventListener('pointerup', (e) => {
+  const wasClick = dragging && dragging.moved < 7;
+  dragging = null;
+  if (!wasClick || !started || overview) return;
+  // 点击人物：射线检测
+  const ndc = new THREE.Vector2(
+    (e.clientX / window.innerWidth) * 2 - 1,
+    -(e.clientY / window.innerHeight) * 2 + 1,
+  );
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(ndc, camera);
+  const groups = [...figures.values()].map((f) => f.group);
+  const hits = ray.intersectObjects(groups, true);
+  if (hits.length) {
+    const id = hits[0].object.userData.philosopherId;
+    const p = PHILOSOPHERS.find((x) => x.id === id);
+    if (p) goTalk(p);
+  }
+});
+
+const joystick = $('joystick');
+const stick = $('stick');
+function joyMove(e) {
+  const rect = joystick.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = (e.clientX - cx) / (rect.width / 2);
+  let dy = (e.clientY - cy) / (rect.height / 2);
+  const len = Math.hypot(dx, dy);
+  if (len > 1) { dx /= len; dy /= len; }
+  joy.x = dx;
+  joy.y = dy;
+  stick.style.transform = `translate(calc(-50% + ${dx * 32}px), calc(-50% + ${dy * 32}px))`;
+}
+joystick.addEventListener('pointerdown', (e) => {
+  if (active) return;
+  joy.id = e.pointerId;
+  joy.active = true;
+  joystick.setPointerCapture(e.pointerId);
+  joyMove(e);
+});
+joystick.addEventListener('pointermove', (e) => { if (joy.active) joyMove(e); });
+const joyEnd = () => {
+  joy.active = false;
+  joy.x = 0;
+  joy.y = 0;
+  stick.style.transform = 'translate(-50%,-50%)';
+};
+joystick.addEventListener('pointerup', joyEnd);
+joystick.addEventListener('pointercancel', joyEnd);
+
+// ---------- 俯瞰 / 黄昏 ----------
+const envTarget = { ...DAY };
+function applyEnv(env) {
+  scene.background.copy(env.sky);
+  scene.fog.color.copy(env.fog);
+  sun.color.copy(env.sunColor);
+  sun.intensity = env.sunIntensity;
+  sun.position.copy(env.sunPos);
+  renderer.shadowMap.needsUpdate = true;
+  hemi.color.copy(env.hemiSky);
+  hemi.groundColor.copy(env.hemiGround);
+  hemi.intensity = env.hemiIntensity;
+  world.glassMats.forEach((m) => { m.emissiveIntensity = env.glass; });
+  world.stars.material.opacity = env.stars;
+  world.flames.forEach((f) => { f.visible = env.flame > 0.5; });
+  world.flameLights.forEach((l) => { l.intensity = env.flame; });
+}
+let envFrom = DAY;
+let envTo = DAY;
+let envT = 1;
+function setDusk(on) {
+  dusk = on;
+  envFrom = { ...envTarget };
+  envTo = on ? DUSK : DAY;
+  envT = 0;
+  $('btn-dusk').textContent = on ? '日间' : '黄昏';
+  $('btn-dusk').classList.toggle('active', on);
+}
+$('btn-dusk').addEventListener('click', () => setDusk(!dusk));
+
+function toggleOverview(force) {
+  overview = force !== undefined ? force : !overview;
+  $('btn-overview').textContent = overview ? '回到地面' : '俯瞰';
+  $('btn-overview').classList.toggle('active', overview);
+}
+$('btn-overview').addEventListener('click', () => toggleOverview());
+
+function startRoam() {
+  started = true;
+  canvas.focus();
+  $('start-overlay').style.display = 'none';
+}
+$('start-btn').addEventListener('click', startRoam);
+
+// ---------- 主循环 ----------
+let nearest = null;
+const clock = new THREE.Clock();
+const overviewPos = new THREE.Vector3(0, 46, 46);
+const camTarget = new THREE.Vector3();
+
+function collide(pos) {
+  const flat = Math.hypot(pos.x, pos.z);
+  if (flat > 40) {
+    pos.x *= 40 / flat;
+    pos.z *= 40 / flat;
+  }
+  world.colliders.forEach((c) => {
+    const dx = pos.x - c.x;
+    const dz = pos.z - c.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.001 && d < c.r) {
+      pos.x = c.x + (dx / d) * c.r;
+      pos.z = c.z + (dz / d) * c.r;
+    }
+  });
+  hall.collide(pos);
+  // 哲学家本体碰撞
+  figures.forEach((f) => {
+    const dx = pos.x - f.group.position.x;
+    const dz = pos.z - f.group.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.001 && d < 1.05) {
+      pos.x = f.group.position.x + (dx / d) * 1.05;
+      pos.z = f.group.position.z + (dz / d) * 1.05;
+    }
+  });
+}
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // 环境过渡（日间 <-> 黄昏）
+  if (envT < 1) {
+    envT = Math.min(1, envT + dt / 1.6);
+    const k = envT * envT * (3 - 2 * envT);
+    const mix = (a, b) => a.clone().lerp(b, k);
+    envTarget.sky = mix(envFrom.sky, envTo.sky);
+    envTarget.fog = mix(envFrom.fog, envTo.fog);
+    envTarget.sunColor = mix(envFrom.sunColor, envTo.sunColor);
+    envTarget.hemiSky = mix(envFrom.hemiSky, envTo.hemiSky);
+    envTarget.hemiGround = mix(envFrom.hemiGround, envTo.hemiGround);
+    envTarget.sunPos = envFrom.sunPos.clone().lerp(envTo.sunPos, k);
+    envTarget.sunIntensity = THREE.MathUtils.lerp(envFrom.sunIntensity, envTo.sunIntensity, k);
+    envTarget.hemiIntensity = THREE.MathUtils.lerp(envFrom.hemiIntensity, envTo.hemiIntensity, k);
+    envTarget.glass = THREE.MathUtils.lerp(envFrom.glass, envTo.glass, k);
+    envTarget.stars = THREE.MathUtils.lerp(envFrom.stars, envTo.stars, k);
+    envTarget.flame = THREE.MathUtils.lerp(envFrom.flame, envTo.flame, k);
+    applyEnv(envTarget);
+  }
+
+  // 喷泉水花
+  const posAttr = world.fountain.drops.geometry.getAttribute('position');
+  for (let i = 0; i < posAttr.count; i += 1) {
+    let y = posAttr.getY(i) - world.fountain.speeds[i] * dt * 1.6;
+    if (y < 0.85) y = 3.2 + Math.random() * 1.2;
+    posAttr.setY(i, y);
+  }
+  posAttr.needsUpdate = true;
+  world.fountain.water.position.y = 0.82 + Math.sin(t * 1.7) * 0.015;
+  world.clouds.rotation.y = t * 0.004;
+  world.flames.forEach((f, i) => {
+    if (f.visible) {
+      f.scale.y = 1 + Math.sin(t * 11 + i * 1.7) * 0.22;
+      f.rotation.y = t * 2 + i;
+    }
+  });
+
+  if (started && !overview && !active) {
+    const forward = new THREE.Vector3(Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+    const right = new THREE.Vector3(Math.cos(player.yaw), 0, Math.sin(player.yaw));
+    const move = new THREE.Vector3();
+    if (keys.has('w') || keys.has('arrowup')) move.add(forward);
+    if (keys.has('s') || keys.has('arrowdown')) move.sub(forward);
+    if (keys.has('d') || keys.has('arrowright')) move.add(right);
+    if (keys.has('a') || keys.has('arrowleft')) move.sub(right);
+    if (joy.active) {
+      move.addScaledVector(forward, -joy.y);
+      move.addScaledVector(right, joy.x);
+    }
+    if (move.lengthSq() > 0) {
+      autoWalk = null;
+      const speed = keys.has('shift') ? 9.5 : 5.6;
+      move.normalize().multiplyScalar(speed * dt);
+      player.pos.add(move);
+    } else if (autoWalk) {
+      const dest = autoWalk.waypoints[0];
+      const to = dest.clone().sub(player.pos);
+      to.y = 0;
+      const dist = to.length();
+      if (dist < 0.14 && autoWalk.waypoints.length > 1) {
+        autoWalk.waypoints.shift();
+      } else if (dist < 0.14) {
+        const p = autoWalk.philosopher;
+        autoWalk = null;
+        faceToward(new THREE.Vector3(p.pos[0], 1.7, p.pos[1]));
+        openDialogue(p);
+      } else {
+        // 自动行走时镜头平滑转向行进方向
+        const desiredYaw = Math.atan2(to.x, -to.z);
+        let diff = desiredYaw - player.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.yaw += diff * Math.min(1, dt * 3.2);
+        player.pos.add(to.normalize().multiplyScalar(Math.min(dist, 6.4 * dt)));
+      }
+    }
+    collide(player.pos);
+  }
+
+  // 最近哲学家提示
+  nearest = null;
+  let nearestDist = 2.1;
+  PHILOSOPHERS.forEach((p) => {
+    if (p.id !== 'socrates') return;
+    const d = Math.hypot(player.pos.x - p.pos[0], player.pos.z - p.pos[1]);
+    if (d < nearestDist) {
+      nearestDist = d;
+      nearest = p;
+    }
+  });
+  const hint = $('hint');
+  document.body.classList.toggle('nearby', !!nearest && !overview);
+  if (nearest && started && !overview && (!active || active.id !== nearest.id)) {
+    hint.textContent = `空格 · 与${nearest.zh}交谈`;
+    hint.style.display = 'block';
+    hint.onclick = () => openDialogue(nearest);
+  } else {
+    hint.style.display = 'none';
+  }
+
+  // 相机
+  scene.fog.near = overview ? 55 : 7;
+  scene.fog.far = overview ? 165 : 61;
+  if (overview) {
+    camera.position.lerp(overviewPos, Math.min(1, dt * 2.4));
+    camTarget.lerp(new THREE.Vector3(0, 0, -2), Math.min(1, dt * 2.4));
+    camera.lookAt(camTarget);
+  } else {
+    const bob = (keys.size || joy.active || autoWalk) ? Math.sin(t * 9) * 0.035 : 0;
+    camera.position.set(player.pos.x, player.pos.y + bob, player.pos.z);
+    const look = new THREE.Vector3(
+      Math.sin(player.yaw) * Math.cos(player.pitch),
+      Math.sin(player.pitch),
+      -Math.cos(player.yaw) * Math.cos(player.pitch),
+    );
+    camTarget.copy(camera.position).add(look);
+    camera.lookAt(camTarget);
+  }
+
+  hall.update(t, 1 - (envTarget.glass - DAY.glass) * .9);
+  socrates.update(player.pos);
+  if (overview) renderer.render(scene, camera);
+  else drawFocused(scene);
+}
+applyEnv(DAY);
+tick();
+
+// 供自动化验证读取的最小状态（不含任何敏感信息）
+window.__philo3d = {
+  get started() { return started; },
+  get activeId() { return active ? active.id : null; },
+  get direction() { return [player.yaw, player.pitch]; },
+  get portrait() { return socrates.status(); },
+  get playerPos() { return [player.pos.x, player.pos.z]; },
+  philosophers: PHILOSOPHERS.map((p) => p.id),
+  start: startRoam,
+  goTalkById(id) {
+    const p = PHILOSOPHERS.find((x) => x.id === id);
+    if (p) goTalk(p);
+  },
+};

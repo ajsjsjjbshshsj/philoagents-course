@@ -6,10 +6,14 @@ const webpack = require("webpack");
 module.exports = {
     mode: "development",
     devtool: "eval-source-map",
-    entry: "./src/main.js",
+    // 双入口：main = Phaser 2D 版（index.html），three3d = Three.js 3D 版（3d.html）
+    entry: {
+        main: "./src/main.js",
+        three3d: "./src/three3d/main3d.js"
+    },
     output: {
         path: path.resolve(process.cwd(), 'dist'),
-        filename: "bundle.min.js"
+        filename: "[name].bundle.js"
     },
     module: {
         rules: [
@@ -51,7 +55,14 @@ module.exports = {
             "typeof FEATURE_SOUND": JSON.stringify(true)
         }),
         new HtmlWebpackPlugin({
-            template: "./index.html"
+            template: "./index.html",
+            filename: "index.html",
+            chunks: ["main"]
+        }),
+        new HtmlWebpackPlugin({
+            template: "./index3d.html",
+            filename: "3d.html",
+            chunks: ["three3d"]
         })
     ]
 };

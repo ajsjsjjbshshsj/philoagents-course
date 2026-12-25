@@ -1,7 +1,9 @@
 import { createHistoryPanel } from '../chatHistory';
 import ApiService from '../services/ApiService';
 import WebSocketApiService from '../services/WebSocketApiService';
-import { t } from '../i18n';
+import SocratesPortrait from './SocratesPortrait';
+import { showOpening } from '../socratesOpening';
+import { offerInscription } from './InscriptionCard';
 class DialogueManager {
   constructor(scene) {
     // Core properties
@@ -21,12 +23,11 @@ class DialogueManager {
     
     // Connection management
     this.hasSetupListeners = false;
-    this.disconnectTimeout = null;
+    this.dialogueId = 0;
   }
 
   // === Initialization ===
-  
-  
+
   initialize(dialogueBox) {
 
     this.dialogueBox = dialogueBox;
@@ -37,17 +38,9 @@ class DialogueManager {
       createHistoryPanel(this.scene);
       this.hasSetupListeners = true;
     }
-    if (!this.hasSetupListeners) {
-      this.setupKeyboardListeners();
-      this.createChineseInput();
-      this.hasSetupListeners = true;
-    }
+
   }
 
-  
-    
-
-  
   createChineseInput() {
     // 使用浏览器原生输入框，而不是 Phaser DOM
     const input = document.createElement('input');
@@ -80,6 +73,7 @@ class DialogueManager {
 
     document.body.appendChild(input);
     this.chatInput = input;
+    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription);
 
     let composing = false;
     let lastCompositionEnd = 0;
@@ -118,27 +112,18 @@ class DialogueManager {
         const message = input.value.trim();
         if (!message) return;
 
-        this.currentMessage = message;
-        this.isTyping = false;
-
-        input.style.display = 'none';
-        input.blur();
-
-        await this.handleEnterKey();
+        await this.submitMessage(message);
       }
     });
 
     // 离开游戏场景时清理输入框
     this.scene.events.once('shutdown', () => {
+      this.closeDialogue();
+      this.portrait.destroy();
       input.remove();
       this.chatInput = null;
     });
   }
-
-
-
-
-
 
   setupKeyboardListeners() {
   this.scene.input.keyboard.on('keydown-SPACE', () => {
@@ -150,23 +135,13 @@ class DialogueManager {
 
   // === Input Handling ===
   
-  async handleKeyPress(event) {
-    if (event.key === 'Enter') {
-      await this.handleEnterKey();
-    } else if (event.key === 'Escape') {
-      this.closeDialogue();
-    } else if (event.key === 'Backspace') {
-      this.currentMessage = this.currentMessage.slice(0, -1);
-      this.updateDialogueText();
-    } else if (event.key.length === 1) { // Single character keys
-      if (!this.isTyping) {
-        this.currentMessage = '';
-        this.isTyping = true;
-      }
-      
-      this.currentMessage += event.key;
-      this.updateDialogueText();
-    }
+  async submitMessage(message) {
+    if (!this.isTyping || this.isStreaming || !message.trim()) return;
+    this.currentMessage = message;
+    this.isTyping = false;
+    this.chatInput.style.display = 'none';
+    this.chatInput.blur();
+    await this.handleEnterKey();
   }
 
   async handleEnterKey() {
@@ -177,7 +152,7 @@ class DialogueManager {
       if (this.activePhilosopher.defaultMessage) {
         await this.handleDefaultMessage();
       } else {
-        await this.handleWebSocketMessage();
+        return this.handleWebSocketMessage();
       }
       
       this.currentMessage = '';
@@ -196,64 +171,51 @@ class DialogueManager {
   }
 
   async handleWebSocketMessage() {
-    this.dialogueBox.show('', true);
+    const id = this.dialogueId;
+    const npc = this.activePhilosopher;
+    const message = this.currentMessage;
     this.isStreaming = true;
     this.streamingText = '';
-    
-    try {
-      await this.processWebSocketMessage();
-    } catch (error) {
-      console.error('WebSocket error:', error);
-      await this.fallbackToRegularApi();
-    } finally {
-      this.isTyping = false;
-    }
-  }
-
-  async processWebSocketMessage() {
-    await WebSocketApiService.connect();
-    
-    const callbacks = {
-      onMessage: () => { 
-        this.finishStreaming();
-      },
-      onChunk: (chunk) => {
-        this.streamingText += chunk;
-        this.dialogueBox.show(this.streamingText, true);
-      },
-      onStreamingStart: () => {
-        this.isStreaming = true;
-      },
-      onStreamingEnd: () => {
-        this.finishStreaming();
-      }
+    const show = text => {
+      if (id !== this.dialogueId) return;
+      if (npc.id === 'socrates') this.portrait.display(message, text);
+      else this.dialogueBox.show(text, true);
     };
-    
-    await WebSocketApiService.sendMessage(
-      this.activePhilosopher,
-      this.currentMessage,
-      callbacks
-    );
-    
-    while (this.isStreaming) {
-      await new Promise(resolve => setTimeout(resolve, 100));
+    show('…');
+    try {
+      let result;
+      try {
+        result = await WebSocketApiService.sendMessage(npc, message, chunk => {
+          this.streamingText += chunk;
+          show(this.streamingText);
+        });
+      } catch (error) {
+        // Only retry before the request was sent. A lost final frame must not duplicate a turn.
+        if (id !== this.dialogueId || error.sent) throw error;
+        result = await ApiService.sendMessage(npc, message);
+      }
+      if (id !== this.dialogueId) return;
+      show(result.response);
+      if (npc.id === 'socrates') this.portrait.complete(message, result);
+    } catch (error) {
+      if (id === this.dialogueId) {
+        console.error(error);
+        show('连接中断，请稍后重试。');
+      }
+    } finally {
+      if (id === this.dialogueId) {
+        this.currentMessage = '';
+        this.isStreaming = false;
+        if (npc.id === 'socrates') this.enableInput();
+      }
     }
-    
-    this.currentMessage = '';
-    WebSocketApiService.disconnect();
   }
 
-  finishStreaming() {
-    this.isStreaming = false;
-    this.dialogueBox.show(this.streamingText, true);
-  }
-
-  async fallbackToRegularApi() {
-    const apiResponse = await ApiService.sendMessage(
-      this.activePhilosopher, 
-      this.currentMessage
-    );
-    await this.streamText(apiResponse);
+  enableInput() {
+    this.isTyping = true;
+    this.chatInput.value = '';
+    this.chatInput.style.display = 'block';
+    this.chatInput.focus();
   }
 
   // === UI Management ===
@@ -263,8 +225,6 @@ class DialogueManager {
     this.dialogueBox.show(displayText, true);
   }
 
-  
-  
   restartTypingPrompt() {
     this.currentMessage = '';
     this.isTyping = true;
@@ -276,8 +236,6 @@ class DialogueManager {
     this.chatInput.style.display = 'block';
     this.chatInput.focus();
   }
-
-
 
   // === Cursor Management ===
   
@@ -302,13 +260,27 @@ class DialogueManager {
   }
 
   // === Dialogue Flow Control ===
-  
-  
-  
-  startDialogue(philosopher) {
-    this.cancelDisconnectTimeout();
+
+  async startDialogue(philosopher) {
+    this.dialogueId++;
 
     this.activePhilosopher = philosopher;
+    if (philosopher.id === 'socrates') {
+      this.scene.player?.body?.setVelocity(0);
+      this.dialogueBox.show('', true);
+      this.isTyping = false;
+      this.portrait.open(this.chatInput);
+      const id = this.dialogueId;
+      try {
+        const turn = await ApiService.openSocrates();
+        if (id !== this.dialogueId) return;
+        showOpening(this.portrait, turn, message => this.submitMessage(message));
+        this.enableInput();
+      } catch (error) {
+        if (id === this.dialogueId) this.portrait.display('', '暂时无法读取对话，请关闭后重试。');
+      }
+      return;
+    }
     this.isTyping = true;
     this.currentMessage = '';
 
@@ -319,8 +291,6 @@ class DialogueManager {
     this.chatInput.style.display = 'block';
     this.chatInput.focus();
   }
-
-
 
   closeDialogue() {
     if (this.chatInput) {
@@ -334,7 +304,9 @@ class DialogueManager {
     this.isStreaming = false;
     
     this.stopCursorBlink();
-    this.scheduleDisconnect();
+    this.dialogueId++;
+    this.portrait.close();
+    WebSocketApiService.disconnect();
   }
 
   isInDialogue() {
@@ -342,7 +314,7 @@ class DialogueManager {
   }
 
   continueDialogue() {
-    if (!this.dialogueBox.isVisible()) return;
+    if (!this.dialogueBox.isVisible() || this.activePhilosopher?.id === 'socrates') return;
     
     if (this.isStreaming) {
       this.skipStreaming();
@@ -380,25 +352,8 @@ class DialogueManager {
   }
 
   skipStreaming() {
-    this.isStreaming = false;
-  }
-
-  // === Connection Management ===
-  
-  cancelDisconnectTimeout() {
-    if (this.disconnectTimeout) {
-      clearTimeout(this.disconnectTimeout);
-      this.disconnectTimeout = null;
-    }
-  }
-
-  scheduleDisconnect() {
-    this.cancelDisconnectTimeout();
-    
-    this.disconnectTimeout = setTimeout(() => {
-      WebSocketApiService.disconnect();
-    }, 5000);
+    if (this.activePhilosopher?.defaultMessage) this.isStreaming = false;
   }
 }
 
-export default DialogueManager; 
+export default DialogueManager;

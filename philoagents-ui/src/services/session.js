@@ -1,5 +1,5 @@
-import { getPlayerId, setPlayerId } from '../playerId';
-import { httpBaseUrl } from './apiBase';
+import { getPlayerId, setPlayerId } from '../playerId.js';
+import { httpBaseUrl } from './apiBase.js';
 
 const SESSION_KEY = 'philoagents_session';
 // Renew a while before the deadline so a long play session never sends an expired token.

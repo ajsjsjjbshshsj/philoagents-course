@@ -1,5 +1,6 @@
 
 import ApiService from './services/ApiService';
+import { offerInscription } from './classes/InscriptionCard';
 
 export function createHistoryPanel(scene) {
     // 聊天记录按钮
@@ -76,8 +77,14 @@ export function createHistoryPanel(scene) {
     panel.append(title, close, picker, messages);
     document.body.append(button, panel);
 
-    function addBubble(speaker, text, isPlayer) {
-        const bubble = document.createElement('div');
+    function addBubble(speaker, text, isPlayer, turn) {
+        const shareable = picker.value === 'socrates';
+        const bubble = document.createElement(shareable ? 'button' : 'div');
+        if (shareable) {
+            bubble.className = 'history-line';
+            bubble.title = '点击对白刻入石板';
+            bubble.onclick = () => offerInscription(turn);
+        }
 
         bubble.textContent = `${speaker}\n${text}`;
 
@@ -98,9 +105,9 @@ export function createHistoryPanel(scene) {
         messages.textContent = '正在读取聊天记录...';
 
         try {
-            const turns = await ApiService.getChatHistory(
-                picker.value
-            );
+            const requested = picker.value;
+            const turns = await ApiService.getChatHistory(requested);
+            if (picker.value !== requested) return;
 
             messages.replaceChildren();
 
@@ -114,8 +121,8 @@ export function createHistoryPanel(scene) {
                 || picker.value;
 
             for (const turn of turns) {
-                addBubble('我', turn.user_message, true);
-                addBubble(npcName, turn.assistant_message, false);
+                if (turn.user_message) addBubble('我', turn.user_message, true, turn);
+                addBubble(npcName, turn.assistant_message, false, turn);
             }
 
             messages.scrollTop = messages.scrollHeight;

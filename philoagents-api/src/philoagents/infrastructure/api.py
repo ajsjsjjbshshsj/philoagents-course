@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from opik.integrations.langchain import OpikTracer
 from pydantic import BaseModel, Field, ValidationError
 
-from .chat_history import ensure_indexes, get_turns, save_turn
+from .chat_history import ensure_indexes, get_turns, open_socrates, save_turn
 from .opik_utils import configure, tracing_enabled
 from .rate_limit import allow
 from .session import InvalidSession, issue, normalize_player_id, verify
@@ -20,6 +20,7 @@ from philoagents.application.conversation_service.reset_conversation import (
     reset_conversation_state,
 )
 from philoagents.config import settings
+from philoagents.domain.emotion import EmotionStream
 from philoagents.domain.exceptions import (
     PhilosopherContextNotFound,
     PhilosopherNameNotFound,
@@ -152,6 +153,13 @@ async def create_session(payload: SessionRequest, request: Request):
     return {"token": token, "expires_at": expires_at, "player_id": player_id}
 
 
+@app.post("/socrates/opening")
+async def socrates_opening(payload: SessionRequest, request: Request):
+    player_id = resolve_player_id(request, payload.player_id)
+    too_much(f"opening:{player_id}")
+    return await asyncio.to_thread(open_socrates, player_id)
+
+
 @app.post("/chat")
 async def chat(chat_message: ChatMessage, request: Request):
     player_id = resolve_player_id(request, chat_message.player_id)
@@ -161,7 +169,7 @@ async def chat(chat_message: ChatMessage, request: Request):
         philosopher_factory = PhilosopherFactory()
         philosopher = philosopher_factory.get_philosopher(chat_message.philosopher_id)
 
-        response, _ = await get_response(
+        response, state = await get_response(
             messages=chat_message.message,
             philosopher_id=chat_message.philosopher_id,
             philosopher_name=philosopher.name,
@@ -170,14 +178,18 @@ async def chat(chat_message: ChatMessage, request: Request):
             philosopher_context="",
             player_id=player_id
         )
+        meta = {}
+        if philosopher.id == "socrates":
+            meta = {"emotion": state.get("emotion", "calm"), "turn_index": state.get("turn_index")}
         await asyncio.to_thread(
             save_turn,
             player_id,
             chat_message.philosopher_id,
             chat_message.message,
             response,
+            **meta,
         )
-        return {"response": response}
+        return {"response": response, **meta}
     except Exception as e:
         raise to_http_error(e)
 
@@ -254,7 +266,10 @@ async def websocket_chat(websocket: WebSocket):
                 )
 
                 # Use streaming response instead of get_response
+                meta = {}
+                parser = EmotionStream() if philosopher.id == "socrates" else None
                 response_stream = get_streaming_response(
+                    turn_meta=meta,
                     messages=payload.message,
                     philosopher_id=payload.philosopher_id,
                     philosopher_name=philosopher.name,
@@ -270,8 +285,16 @@ async def websocket_chat(websocket: WebSocket):
                 # Stream each chunk of the response
                 full_response = ""
                 async for chunk in response_stream:
-                    full_response += chunk
-                    await websocket.send_json({"chunk": chunk})
+                    body = parser.feed(chunk) if parser else chunk
+                    if body:
+                        full_response += body
+                        await websocket.send_json({"chunk": body})
+                if parser:
+                    tail, emotion = parser.finish()
+                    meta.setdefault("emotion", emotion)
+                    if tail:
+                        full_response += tail
+                        await websocket.send_json({"chunk": tail})
 
                 # AI 完整回复生成后，保存到 MongoDB
                 if full_response.strip():
@@ -281,10 +304,11 @@ async def websocket_chat(websocket: WebSocket):
                         payload.philosopher_id,
                         payload.message,
                         full_response,
+                        **meta,
                     )
 
                 await websocket.send_json(
-                    {"response": full_response, "streaming": False}
+                    {"response": full_response, "streaming": False, **meta}
                 )
 
             except Exception as e:

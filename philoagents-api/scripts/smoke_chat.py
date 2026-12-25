@@ -96,7 +96,11 @@ async def ws_chat(player_id: str, philosopher_id: str, message: str, token: str)
             if event.get("streaming") is False and event.get("response") is not None:
                 break
     print(f"  {len(chunks)} chunks -> {event['response'][:500]}")
-    assert len(chunks) > 1, "expected the reply to arrive as several chunks"
+    assert chunks and "".join(chunks) == event["response"]
+    if philosopher_id == "socrates":
+        assert event["emotion"] in {"calm", "questioning", "laughing", "serious", "thinking", "surprised"}
+    else:
+        assert len(chunks) > 1, "expected the reply to arrive as several chunks"
     return event["response"]
 
 
@@ -154,6 +158,32 @@ def reset_is_scoped(player_id: str, other_player: str, token: str) -> None:
     print(f"  after:  {after}")
     assert after[other_player] == before[other_player], "a claim reset another player"
     assert after[player_id] == 0, f"{player_id} was not cleared: {after}"
+
+
+async def smoke_socrates_memory() -> None:
+    """Optional paid ten-turn check. Reconnect for each turn like the Phaser client."""
+    player = new_player_id()
+    token = mint_session(player)
+    opening = httpx.post(
+        f"{BASE}/socrates/opening", json={"player_id": player},
+        headers=auth_headers(token), timeout=TIMEOUT
+    )
+    assert opening.json()["turn_index"] == 0
+    prompts = [
+        "我会劝他歇一歇。我最近在准备考研。", "我已经考研失败两次了。",
+        "我其实最想做游戏开发。", "爸爸希望我考公务员。", "我喜欢画画。",
+        "今天在公园看了一只小鸟。", "慢下来挺好。", "我有些想法了。",
+        "你记得我最想做什么工作吗？请告诉我具体职业。",
+        "那你记得我之前考研失败了几次吗？请说出次数。",
+    ]
+    answers = [await ws_chat(player, "socrates", text, token) for text in prompts]
+    assert "游戏" in answers[-2] and re.search("两|二|2", answers[-1])
+    history = httpx.get(
+        f"{BASE}/chat-history/socrates", params={"player_id": player},
+        headers=auth_headers(token), timeout=TIMEOUT,
+    ).json()["turns"]
+    assert [turn["turn_index"] for turn in history] == list(range(11))
+    assert [turn["assistant_message"] for turn in history[1:]] == answers
 
 
 def main() -> None:
@@ -266,4 +296,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if os.getenv("SMOKE_SOCRATES_MEMORY") == "1":
+        asyncio.run(smoke_socrates_memory())
+    else:
+        main()

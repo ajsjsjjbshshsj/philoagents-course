@@ -12,6 +12,8 @@ from philoagents.application.conversation_service.workflow.graph import (
 )
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.config import settings
+from philoagents.domain.emotion import DialogueStream
+from philoagents.infrastructure.chat_history import OPENING
 from philoagents.infrastructure.opik_utils import tracing_enabled
 
 _stack: AsyncExitStack | None = None
@@ -62,6 +64,27 @@ def _thread_config(thread_id: str) -> dict:
     return {"configurable": {"thread_id": thread_id}, "callbacks": _tracing_callbacks}
 
 
+async def _turn_input(graph, config, philosopher_id, messages):
+    formatted = __format_messages(messages)
+    if philosopher_id == "socrates" and len(formatted) == 1 and isinstance(formatted[0], HumanMessage):
+        previous = await graph.aget_state(config)
+        if not previous.values.get("messages") and not previous.values.get("summary"):
+            # The UI plays the stored opening without a generation. Seed the first real
+            # model request with the same assistant line, including after a memory reset.
+            return {
+                "messages": [
+                    AIMessage(
+                        content=OPENING,
+                        id="socrates-opening",
+                        response_metadata={"emotion": "questioning"},
+                    ),
+                    *formatted,
+                ],
+                "question_streak": 1,
+            }
+    return {"messages": formatted}
+
+
 async def get_response(
     messages: str | list[str] | list[dict[str, Any]],
     philosopher_id: str,
@@ -93,18 +116,17 @@ async def get_response(
 
     try:
         graph = await get_compiled_graph()
+        config = _thread_config(_thread_id(player_id, philosopher_id, new_thread))
 
         output_state = await graph.ainvoke(
             input={
-                "messages": __format_messages(messages=messages),
+                **await _turn_input(graph, config, philosopher_id, messages),
                 "philosopher_name": philosopher_name,
                 "philosopher_perspective": philosopher_perspective,
                 "philosopher_style": philosopher_style,
                 "philosopher_context": philosopher_context,
             },
-            config=_thread_config(
-                _thread_id(player_id, philosopher_id, new_thread)
-            ),
+            config=config,
         )
 
         last_message = output_state["messages"][-1]
@@ -122,6 +144,7 @@ async def get_streaming_response(
     philosopher_context: str,
     new_thread: bool = False,
     player_id:str="local",
+    turn_meta: dict | None = None,
 ) -> AsyncGenerator[str, None]:
     """Run a conversation through the workflow graph with streaming response.
 
@@ -142,24 +165,36 @@ async def get_streaming_response(
     """
     try:
         graph = await get_compiled_graph()
+        config = _thread_config(_thread_id(player_id, philosopher_id, new_thread))
 
-        async for chunk in graph.astream(
+        dialogue = DialogueStream() if philosopher_id == "socrates" else None
+        async for mode, chunk in graph.astream(
             input={
-                "messages": __format_messages(messages=messages),
+                **await _turn_input(graph, config, philosopher_id, messages),
                 "philosopher_name": philosopher_name,
                 "philosopher_perspective": philosopher_perspective,
                 "philosopher_style": philosopher_style,
                 "philosopher_context": philosopher_context,
             },
-            config=_thread_config(
-                _thread_id(player_id, philosopher_id, new_thread)
-            ),
-            stream_mode="messages",
+            config=config,
+            stream_mode=["messages", "updates"],
         ):
+            if mode == "updates":
+                update = chunk.get("conversation_node") or {}
+                if dialogue and update:
+                    if "turn_index" in update and not dialogue.started:
+                        yield update["messages"].content
+                    dialogue = DialogueStream()
+                if turn_meta is not None and "turn_index" in update:
+                    turn_meta.update(turn_index=update["turn_index"], emotion=update["emotion"])
+                continue
             if chunk[1]["langgraph_node"] == "conversation_node" and isinstance(
                 chunk[0], AIMessageChunk
             ):
-                yield chunk[0].content
+                token = chunk[0].content
+                visible = dialogue.feed(token) if dialogue else token
+                if visible:
+                    yield visible
 
     except Exception as e:
         raise RuntimeError(

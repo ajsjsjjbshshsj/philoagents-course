@@ -35,21 +35,11 @@ class ApiService {
   }
 
   async sendMessage(philosopher, message) {
-    try {
-      const data = await this.request('/chat', 'POST', {
-        message,
-        philosopher_id: philosopher.id
-      });
-
-      return data.response;
-    } catch (error) {
-      console.error('Error sending message to API:', error);
-      return this.getFallbackResponse(philosopher);
-    }
+    return this.request('/chat', 'POST', { message, philosopher_id: philosopher.id });
   }
 
-  getFallbackResponse(philosopher) {
-    return `I'm sorry, ${philosopher.name || 'the philosopher'} is unavailable at the moment. Please try again later.`;
+  openSocrates() {
+    return this.request('/socrates/opening', 'POST', {});
   }
 
   async getChatHistory(philosopherId) {

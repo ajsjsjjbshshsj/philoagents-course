@@ -1,3 +1,5 @@
+from typing import NotRequired
+
 from langgraph.graph import MessagesState
 
 
@@ -18,6 +20,13 @@ class PhilosopherState(MessagesState):
     philosopher_perspective: str
     philosopher_style: str
     summary: str
+    emotion: NotRequired[str]
+    turn_index: NotRequired[int]
+    question_streak: NotRequired[int]
+    # Reserved for later phases. No progression logic in P0.
+    rapport: NotRequired[int]
+    debate: NotRequired[dict]
+    open_question: NotRequired[dict]
 
 
 def state_to_str(state: PhilosopherState) -> str:

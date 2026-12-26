@@ -1,3 +1,4 @@
+import { portraitById } from '../three3d/philosophers.js';
 import { portraitURL } from './SocratesPortrait.js';
 
 const serif = '"Songti SC", "STSong", "SimSun", serif';
@@ -25,7 +26,8 @@ export function wrapText(text, measure, maxWidth, maxLines) {
 
 export async function drawCard(canvas, turn, hidePlayer) {
   const image = new Image();
-  image.src = portraitURL(turn.emotion);
+  const person = portraitById.get(turn.philosopher_id || 'socrates');
+  image.src = portraitURL(turn.emotion, person.id);
   await Promise.all([image.decode(), document.fonts.ready]);
   canvas.width = width;
   canvas.height = height;
@@ -75,7 +77,7 @@ export async function drawCard(canvas, turn, hidePlayer) {
   ctx.fillStyle = '#d2b07c';
   ctx.fillRect(84, 1294, 912, 2);
   ctx.font = '31px ' + serif;
-  ctx.fillText('苏格拉底    /    ΣΩΚΡΑΤΗΣ', 84, 1360);
+  ctx.fillText(`${person.zh}    /    ${person.name}`, 84, 1360);
   ctx.textAlign = 'right';
   ctx.font = '26px ' + serif;
   const index = turn.turn_index;
@@ -99,6 +101,7 @@ export function offerInscription(turn) {
   const toggle = dialog.querySelector('input');
   const make = dialog.querySelector('.engrave');
   const save = dialog.querySelector('a');
+  save.download = `philoagents-${turn.philosopher_id || 'socrates'}.png`;
   const status = dialog.querySelector('p');
   let url;
   async function preview() {

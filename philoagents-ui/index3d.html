@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>哲学小镇 3D · PhiloAgents</title>
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #141a2c;
+            font-family: "Songti SC", SimSun, "Microsoft YaHei", "PingFang SC", Arial, sans-serif; color: #f5edd8; }
+        #scene { position: fixed; inset: 0; touch-action: none; cursor: grab; }
+        #scene:active { cursor: grabbing; }
+        .hud { position: fixed; z-index: 10; }
+        #topbar { top: 0; left: 0; right: 0; display: flex; align-items: flex-start;
+            justify-content: space-between; padding: 12px 14px; pointer-events: none; gap: 10px; }
+        #title-card { background: rgba(37,28,20,.78); border: 1px solid rgba(201,162,39,.65);
+            border-radius: 4px; padding: 10px 14px; max-width: min(430px, 72vw); backdrop-filter: blur(6px); }
+        #title-card h1 { margin: 0; font-size: 19px; letter-spacing: 2px; color: #f5edd8; }
+        #title-card h1 span { color: #dfbc7e; }
+        #objective { margin-top: 5px; font-size: 13px; color: #d8cdb2; line-height: 1.5; }
+        #toolbar { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+        .tool-btn { border: 1px solid rgba(201,162,39,.7); background: rgba(37,28,20,.82); color: #f5edd8;
+            border-radius: 4px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+        .tool-btn:hover, .tool-btn.active { background: #dfbc7e; color: #24180d; font-weight: 700; }
+        #hint { left: 50%; bottom: 48px; transform: translateX(-50%); display: none;
+            background: rgba(37,28,20,.85); border: 1px solid #dfbc7e; color: #f5edd8;
+            padding: 9px 18px; border-radius: 4px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+        #guide { bottom: 0; left: 0; width: 100%; padding: 36px 24px 20px;
+            display: flex; align-items: center; justify-content: space-between;
+            background: linear-gradient(transparent, #150f09aa); pointer-events: none;
+            color: #fff3dd; font-size: 14px; letter-spacing: .08em; text-shadow: 0 1px 6px #120e07; }
+        #approach { pointer-events: auto; }
+        body.nearby #guide, body.touch #guide span { display: none; }
+        #joystick { left: 22px; bottom: 92px; width: 112px; height: 112px; border-radius: 50%;
+            border: 1.5px solid rgba(245,237,216,.4); background: rgba(37,28,20,.35);
+            display: none; touch-action: none; }
+        #stick { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%;
+            background: rgba(201,162,39,.85); transform: translate(-50%,-50%); }
+        body.touch #joystick { display: block; }
+        #scene:focus { outline: none; }
+        body.talking .hud { visibility: hidden; }
+        .socrates:not([hidden]) { background: #160f084d; backdrop-filter: blur(4px); }
+        @media (min-width: 1000px) and (min-height: 790px) {
+            .socrates-frame { width: min(92vw, 129dvh, 1450px); height: min(82dvh, 940px); }
+            .sage-line { font-size: clamp(25px, 2.9dvh, 33px); }
+            .socrates-choices button { font-size: clamp(15px, 1.8dvh, 20px); }
+        }
+        .socrates header .history-toggle {
+            font: 15px "Songti SC", SimSun, serif; margin-left: auto; margin-right: 18px; }
+        .history-panel { background: #251d16 !important; border: 1px solid #a98c5f; }
+        .history-panel > button, .history-panel select { color: #efd6a5; background: #3b2b1b; }
+        #start-overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center;
+            justify-content: center; background: radial-gradient(ellipse at 50% 35%, rgba(169,120,69,.04), rgba(28,18,10,.88));
+            padding: 20px; }
+        #start-card { text-align: center; max-width: 520px; background: rgba(37,28,20,.88);
+            border: 1.5px solid #dfbc7e; border-radius: 4px; padding: 34px 30px; }
+        #start-card h1 { margin: 0 0 6px; font-size: 34px; letter-spacing: 6px; }
+        #start-card h1 span { color: #dfbc7e; }
+        #start-card p { color: #d8cdb2; line-height: 1.8; font-size: 15px; margin: 10px 0; }
+        #start-btn { margin-top: 14px; border: none; background: #dfbc7e; color: #24180d; font-size: 18px;
+            font-weight: 700; letter-spacing: 3px; padding: 14px 44px; border-radius: 4px; cursor: pointer; }
+        button { font-family: inherit; }
+        #start-btn:hover { background: #e0bc45; }
+        .keys { font-size: 13px; color: #9ab0d0; }
+        @media (max-width: 640px) {
+            #title-card h1 { font-size: 16px; }
+            #objective { font-size: 12px; }
+            #hint { bottom: 210px; }
+        }
+        #directory { background: #211912; color: #faedd7; width: min(880px, 94vw); max-height: 90dvh;
+            border: 1px solid #b99a65; padding: clamp(14px, 2.6vw, 32px); box-shadow: 0 24px 90px #0009; }
+        #directory::backdrop { background: #160e0988; backdrop-filter: blur(5px); }
+        #directory header { display:flex; justify-content: space-between; align-items:center; margin-bottom: 18px; }
+        #directory h2 { font-size: 24px; font-weight: normal; margin: 0; letter-spacing: .08em; }
+        #directory button { padding: 0; color: inherit; cursor: pointer; background: none; border: 0; }
+        #directory-close { width: 32px; font-size: 26px; }
+        #visitors { display:grid; grid-template-columns:repeat(6,1fr); gap:clamp(8px,1.4vw,20px); }
+        #visitors img { display: block; width: 100%; aspect-ratio: 3/4; object-fit: cover;
+            object-position: 50% 20%; border-radius: 55% 55% 2px 2px / 40% 40% 2px 2px; border:1px solid #a88a60; }
+        #visitors span { display:block; padding: 10px 0 4px; font-size: clamp(14px,1.4vw,17px); }
+        #visitors button:hover, #visitors button:focus-visible { color: #f3cd82; }
+        #visitors button:hover img { border-color: #f3cd82; filter: brightness(1.12); }
+        @media(max-width: 690px) {
+            #visitors { grid-template-columns: repeat(3,1fr); }
+            #objective { display: none; }
+            #toolbar { gap: 4px; }
+            .tool-btn { padding: 7px 8px; }
+            #title-card { flex-shrink: 0; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="scene" tabindex="-1"></canvas>
+
+    <div class="hud" id="topbar">
+        <div id="title-card">
+            <h1>哲学小镇 <span>· 柱廊</span></h1>
+            <div id="objective">走近任意一位哲学家，按空格交谈</div>
+        </div>
+        <div id="toolbar">
+            <button class="tool-btn" id="choose" type="button">寻找哲学家</button>
+            <button class="tool-btn" id="btn-overview" type="button">俯瞰</button>
+            <button class="tool-btn" id="btn-dusk" type="button">黄昏</button>
+            <a class="tool-btn" href="./index.html" style="text-decoration:none;">2D 版</a>
+        </div>
+    </div>
+
+    <button class="hud" id="hint" type="button"></button>
+    <div class="hud" id="joystick"><div id="stick"></div></div>
+    <nav class="hud" id="guide">
+        <span>WASD 移动　·　拖动环视</span>
+        <button class="tool-btn" id="approach" type="button">走向苏格拉底　→</button>
+    </nav>
+
+
+    <dialog id="directory" aria-labelledby="directory-title">
+        <header><h2 id="directory-title">想和谁聊聊？</h2>
+            <button type="button" id="directory-close" aria-label="关闭人物选择">×</button></header>
+        <div id="visitors"></div>
+    </dialog>
+    <div id="start-overlay">
+        <div id="start-card">
+            <h1>哲学小镇 <span>· 柱廊</span></h1>
+            <p>十二位哲学家在柱廊等你。你想先和谁聊聊？</p>
+            <p class="keys">WASD / 方向键移动 · 拖动环视 · 走近后按空格交谈<br/>手机用左下摇杆移动，滑动屏幕环视</p>
+            <button id="start-btn" type="button">开始漫游</button>
+        </div>
+    </div>
+</body>
+</html>

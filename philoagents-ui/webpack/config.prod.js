@@ -5,16 +5,26 @@ const path = require("path");
 const TerserPlugin = require("terser-webpack-plugin");
 const webpack = require("webpack");
 
+// Only this public origin is exposed to the browser, never server credentials.
+const apiOrigin = process.env.PHILOAGENTS_API_URL || "";
+if (apiOrigin && (!apiOrigin.startsWith("https://") || new URL(apiOrigin).origin !== apiOrigin)) {
+    throw new Error("PHILOAGENTS_API_URL must be an HTTPS origin without a trailing slash");
+}
+
 const line = "---------------------------------------------------------";
 const msg = `❤️❤️❤️ Tell us about your game! - games@phaser.io ❤️❤️❤️`;
 process.stdout.write(`${line}\n${msg}\n${line}\n`);
 
 module.exports = {
     mode: "production",
-    entry: "./src/main.js",
+    // 双入口：main = Phaser 2D 版（index.html），three3d = Three.js 3D 版（3d.html）
+    entry: {
+        main: "./src/main.js",
+        three3d: "./src/three3d/main3d.js"
+    },
     output: {
         path: path.resolve(process.cwd(), 'dist'),
-        filename: "./bundle.min.js"
+        filename: "./[name].bundle.min.js"
     },
     devtool: false,
     performance: {
@@ -54,6 +64,7 @@ module.exports = {
     plugins: [
         new CleanWebpackPlugin(),
         new webpack.DefinePlugin({
+            __PHILOAGENTS_API_ORIGIN__: JSON.stringify(apiOrigin),
             "typeof CANVAS_RENDERER": JSON.stringify(true),
             "typeof WEBGL_RENDERER": JSON.stringify(true),
             "typeof WEBGL_DEBUG": JSON.stringify(false),
@@ -64,7 +75,14 @@ module.exports = {
             "typeof FEATURE_SOUND": JSON.stringify(true)
         }),
         new HtmlWebpackPlugin({
-            template: "./index.html"
+            template: "./index.html",
+            filename: "index.html",
+            chunks: ["main"]
+        }),
+        new HtmlWebpackPlugin({
+            template: "./index3d.html",
+            filename: "3d.html",
+            chunks: ["three3d"]
         }),
         new CopyPlugin({
             patterns: [

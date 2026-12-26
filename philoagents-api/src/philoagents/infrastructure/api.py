@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from opik.integrations.langchain import OpikTracer
 from pydantic import BaseModel, Field, ValidationError
 
-from .chat_history import ensure_indexes, get_turns, open_socrates, save_turn
+from .chat_history import ensure_indexes, get_turns, open_portrait, open_socrates, save_turn
 from .opik_utils import configure, tracing_enabled
 from .rate_limit import allow
 from .session import InvalidSession, issue, normalize_player_id, verify
@@ -20,6 +20,9 @@ from philoagents.application.conversation_service.reset_conversation import (
     reset_conversation_state,
 )
 from philoagents.config import settings
+from philoagents.application.rag.english import load_index, status
+from philoagents.application.rag.siliconflow import hosted
+from philoagents.domain.cast import GUESTS, PORTRAITS
 from philoagents.domain.emotion import EmotionStream
 from philoagents.domain.exceptions import (
     PhilosopherContextNotFound,
@@ -52,9 +55,13 @@ async def lifespan(app: FastAPI):
             "the per-player rate limit can be dodged by sending a fresh player_id."
         )
     await asyncio.to_thread(ensure_indexes)
-    yield
-    await shutdown_workflow_graph()
-    flush_tracing()
+    await asyncio.to_thread(load_index)
+    try:
+        yield
+    finally:
+        hosted.close()
+        await shutdown_workflow_graph()
+        flush_tracing()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -71,6 +78,12 @@ if _origins:
         # "*" is not treated as a wildcard by browsers once a request carries Authorization.
         allow_headers=["Content-Type", "Authorization"],
     )
+
+
+@app.get("/health")
+def health():
+    # Liveness stays green when optional retrieval is temporarily unavailable.
+    return {"status": "ok", **status()}
 
 
 class ChatMessage(BaseModel):
@@ -160,6 +173,18 @@ async def socrates_opening(payload: SessionRequest, request: Request):
     return await asyncio.to_thread(open_socrates, player_id)
 
 
+@app.post("/portraits/{philosopher_id}/opening")
+async def portrait_opening(philosopher_id: str, payload: SessionRequest, request: Request):
+    player_id = resolve_player_id(request, payload.player_id)
+    if philosopher_id not in PORTRAITS:
+        raise HTTPException(status_code=404, detail="Unknown portrait")
+    too_much(f"opening:{player_id}")
+    turn = await asyncio.to_thread(open_portrait, player_id, philosopher_id)
+    if philosopher_id in GUESTS and turn.get("kind") == "opening":
+        turn["replies"] = GUESTS[philosopher_id].replies
+    return turn
+
+
 @app.post("/chat")
 async def chat(chat_message: ChatMessage, request: Request):
     player_id = resolve_player_id(request, chat_message.player_id)
@@ -171,7 +196,7 @@ async def chat(chat_message: ChatMessage, request: Request):
 
         response, state = await get_response(
             messages=chat_message.message,
-            philosopher_id=chat_message.philosopher_id,
+            philosopher_id=philosopher.id,
             philosopher_name=philosopher.name,
             philosopher_perspective=philosopher.perspective,
             philosopher_style=philosopher.style,
@@ -179,12 +204,12 @@ async def chat(chat_message: ChatMessage, request: Request):
             player_id=player_id
         )
         meta = {}
-        if philosopher.id == "socrates":
+        if philosopher.id in PORTRAITS:
             meta = {"emotion": state.get("emotion", "calm"), "turn_index": state.get("turn_index")}
         await asyncio.to_thread(
             save_turn,
             player_id,
-            chat_message.philosopher_id,
+            philosopher.id,
             chat_message.message,
             response,
             **meta,
@@ -267,11 +292,11 @@ async def websocket_chat(websocket: WebSocket):
 
                 # Use streaming response instead of get_response
                 meta = {}
-                parser = EmotionStream() if philosopher.id == "socrates" else None
+                parser = EmotionStream() if philosopher.id in PORTRAITS else None
                 response_stream = get_streaming_response(
                     turn_meta=meta,
                     messages=payload.message,
-                    philosopher_id=payload.philosopher_id,
+                    philosopher_id=philosopher.id,
                     philosopher_name=philosopher.name,
                     philosopher_perspective=philosopher.perspective,
                     philosopher_style=philosopher.style,
@@ -301,7 +326,7 @@ async def websocket_chat(websocket: WebSocket):
                     await asyncio.to_thread(
                         save_turn,
                         player_id,
-                        payload.philosopher_id,
+                        philosopher.id,
                         payload.message,
                         full_response,
                         **meta,

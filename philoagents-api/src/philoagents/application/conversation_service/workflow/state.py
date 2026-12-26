@@ -15,6 +15,7 @@ class PhilosopherState(MessagesState):
         summary (str): A summary of the conversation. This is used to reduce the token usage of the model.
     """
 
+    philosopher_id: NotRequired[str]
     philosopher_context: str
     philosopher_name: str
     philosopher_perspective: str

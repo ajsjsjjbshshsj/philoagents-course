@@ -24,8 +24,9 @@ def get_chat_model(temperature: float = 0.7) -> ChatOpenAI:
     )
 
 
-def get_philosopher_response_chain():
-    return get_philosopher_prompt() | get_chat_model().bind_tools(get_tools())
+def get_philosopher_response_chain(*, with_tools: bool = True):
+    model = get_chat_model()
+    return get_philosopher_prompt() | (model.bind_tools(get_tools()) if with_tools else model)
 
 
 def get_conversation_summary_chain(summary: str = ""):

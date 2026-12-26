@@ -5,7 +5,10 @@ import SocratesPortrait from './SocratesPortrait';
 import { showOpening } from '../socratesOpening';
 import { offerInscription } from './InscriptionCard';
 class DialogueManager {
-  constructor(scene) {
+  constructor(scene, { onClose, onEmotion, inlineHistory = false } = {}) {
+    this.onClose = onClose;
+    this.onEmotion = onEmotion;
+    this.inlineHistory = inlineHistory;
     // Core properties
     this.scene = scene;
     this.dialogueBox = null;
@@ -33,9 +36,9 @@ class DialogueManager {
     this.dialogueBox = dialogueBox;
     if(!this.hasSetupListeners)
     {
-      this.setupKeyboardListeners();
+      if (this.scene.input?.keyboard) this.setupKeyboardListeners();
       this.createChineseInput();
-      createHistoryPanel(this.scene);
+      this.history = createHistoryPanel(this.scene, this.inlineHistory ? this.portrait.root : null);
       this.hasSetupListeners = true;
     }
 
@@ -73,7 +76,7 @@ class DialogueManager {
 
     document.body.appendChild(input);
     this.chatInput = input;
-    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription);
+    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription, this.onEmotion);
 
     let composing = false;
     let lastCompositionEnd = 0;
@@ -117,7 +120,7 @@ class DialogueManager {
     });
 
     // 离开游戏场景时清理输入框
-    this.scene.events.once('shutdown', () => {
+    this.scene.events?.once('shutdown', () => {
       this.closeDialogue();
       this.portrait.destroy();
       input.remove();
@@ -146,7 +149,7 @@ class DialogueManager {
 
   async handleEnterKey() {
     if (this.currentMessage.trim() !== '') {
-      this.dialogueBox.show('...', true);
+      this.dialogueBox?.show('...', true);
       this.stopCursorBlink();
       
       if (this.activePhilosopher.defaultMessage) {
@@ -178,7 +181,7 @@ class DialogueManager {
     this.streamingText = '';
     const show = text => {
       if (id !== this.dialogueId) return;
-      if (npc.id === 'socrates') this.portrait.display(message, text);
+      if (this.usesPortrait(npc)) this.portrait.display(message, text);
       else this.dialogueBox.show(text, true);
     };
     show('…');
@@ -196,7 +199,7 @@ class DialogueManager {
       }
       if (id !== this.dialogueId) return;
       show(result.response);
-      if (npc.id === 'socrates') this.portrait.complete(message, result);
+      if (this.usesPortrait(npc)) this.portrait.complete(message, result);
     } catch (error) {
       if (id === this.dialogueId) {
         console.error(error);
@@ -206,7 +209,7 @@ class DialogueManager {
       if (id === this.dialogueId) {
         this.currentMessage = '';
         this.isStreaming = false;
-        if (npc.id === 'socrates') this.enableInput();
+        if (this.usesPortrait(npc)) this.enableInput();
       }
     }
   }
@@ -261,18 +264,23 @@ class DialogueManager {
 
   // === Dialogue Flow Control ===
 
+  usesPortrait(npc) {
+    return npc?.id === 'socrates' || npc?.portrait === true;
+  }
+
   async startDialogue(philosopher) {
     this.dialogueId++;
 
     this.activePhilosopher = philosopher;
-    if (philosopher.id === 'socrates') {
+    if (this.usesPortrait(philosopher)) {
       this.scene.player?.body?.setVelocity(0);
-      this.dialogueBox.show('', true);
+      this.dialogueBox?.show('', true);
       this.isTyping = false;
-      this.portrait.open(this.chatInput);
+      this.portrait.open(this.chatInput, philosopher.id);
+      this.history.select(philosopher.id);
       const id = this.dialogueId;
       try {
-        const turn = await ApiService.openSocrates();
+        const turn = await ApiService.openPortrait(philosopher.id);
         if (id !== this.dialogueId) return;
         showOpening(this.portrait, turn, message => this.submitMessage(message));
         this.enableInput();
@@ -298,7 +306,7 @@ class DialogueManager {
       this.chatInput.blur();
     }
 
-    this.dialogueBox.hide();
+    this.dialogueBox?.hide();
     this.isTyping = false;
     this.currentMessage = '';
     this.isStreaming = false;
@@ -307,14 +315,16 @@ class DialogueManager {
     this.dialogueId++;
     this.portrait.close();
     WebSocketApiService.disconnect();
+    if (this.inlineHistory) this.history.hide();
+    this.onClose?.();
   }
 
   isInDialogue() {
-    return this.dialogueBox && this.dialogueBox.isVisible();
+    return this.dialogueBox ? this.dialogueBox.isVisible() : !this.portrait.root.hidden;
   }
 
   continueDialogue() {
-    if (!this.dialogueBox.isVisible() || this.activePhilosopher?.id === 'socrates') return;
+    if (!this.dialogueBox?.isVisible() || this.usesPortrait(this.activePhilosopher)) return;
     
     if (this.isStreaming) {
       this.skipStreaming();

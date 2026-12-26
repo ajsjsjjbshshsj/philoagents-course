@@ -1,0 +1,10 @@
+{$API_DOMAIN} {
+    @wrongOrigin {
+        path /ws/chat
+        not header Origin {$GAME_ORIGIN}
+    }
+    respond @wrongOrigin 403
+    @internal path /docs* /redoc* /openapi.json
+    respond @internal 404
+    reverse_proxy api:8000
+}

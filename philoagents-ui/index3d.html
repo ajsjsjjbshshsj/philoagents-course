@@ -69,6 +69,26 @@
             #objective { font-size: 12px; }
             #hint { bottom: 210px; }
         }
+        #directory { background: #211912; color: #faedd7; width: min(880px, 94vw); max-height: 90dvh;
+            border: 1px solid #b99a65; padding: clamp(14px, 2.6vw, 32px); box-shadow: 0 24px 90px #0009; }
+        #directory::backdrop { background: #160e0988; backdrop-filter: blur(5px); }
+        #directory header { display:flex; justify-content: space-between; align-items:center; margin-bottom: 18px; }
+        #directory h2 { font-size: 24px; font-weight: normal; margin: 0; letter-spacing: .08em; }
+        #directory button { padding: 0; color: inherit; cursor: pointer; background: none; border: 0; }
+        #directory-close { width: 32px; font-size: 26px; }
+        #visitors { display:grid; grid-template-columns:repeat(6,1fr); gap:clamp(8px,1.4vw,20px); }
+        #visitors img { display: block; width: 100%; aspect-ratio: 3/4; object-fit: cover;
+            object-position: 50% 20%; border-radius: 55% 55% 2px 2px / 40% 40% 2px 2px; border:1px solid #a88a60; }
+        #visitors span { display:block; padding: 10px 0 4px; font-size: clamp(14px,1.4vw,17px); }
+        #visitors button:hover, #visitors button:focus-visible { color: #f3cd82; }
+        #visitors button:hover img { border-color: #f3cd82; filter: brightness(1.12); }
+        @media(max-width: 690px) {
+            #visitors { grid-template-columns: repeat(3,1fr); }
+            #objective { display: none; }
+            #toolbar { gap: 4px; }
+            .tool-btn { padding: 7px 8px; }
+            #title-card { flex-shrink: 0; }
+        }
     </style>
 </head>
 <body>
@@ -77,9 +97,10 @@
     <div class="hud" id="topbar">
         <div id="title-card">
             <h1>哲学小镇 <span>· 柱廊</span></h1>
-            <div id="objective">走近苏格拉底，按空格交谈</div>
+            <div id="objective">走近任意一位哲学家，按空格交谈</div>
         </div>
         <div id="toolbar">
+            <button class="tool-btn" id="choose" type="button">寻找哲学家</button>
             <button class="tool-btn" id="btn-overview" type="button">俯瞰</button>
             <button class="tool-btn" id="btn-dusk" type="button">黄昏</button>
             <a class="tool-btn" href="./index.html" style="text-decoration:none;">2D 版</a>
@@ -94,10 +115,15 @@
     </nav>
 
 
+    <dialog id="directory" aria-labelledby="directory-title">
+        <header><h2 id="directory-title">想和谁聊聊？</h2>
+            <button type="button" id="directory-close" aria-label="关闭人物选择">×</button></header>
+        <div id="visitors"></div>
+    </dialog>
     <div id="start-overlay">
         <div id="start-card">
             <h1>哲学小镇 <span>· 柱廊</span></h1>
-            <p>古希腊柱廊与哥特彩窗之间，苏格拉底在等你。</p>
+            <p>十二位哲学家在柱廊等你。你想先和谁聊聊？</p>
             <p class="keys">WASD / 方向键移动 · 拖动环视 · 走近后按空格交谈<br/>手机用左下摇杆移动，滑动屏幕环视</p>
             <button id="start-btn" type="button">开始漫游</button>
         </div>

@@ -4,6 +4,7 @@ from functools import lru_cache
 from pymongo import ASCENDING
 
 from philoagents.config import settings
+from philoagents.domain.cast import GUESTS, PORTRAITS
 from philoagents.domain.emotion import EMOTIONS, split_emotion
 from philoagents.infrastructure.mongo.database import get_database
 
@@ -29,23 +30,27 @@ def ensure_indexes() -> None:
 
 
 def open_socrates(player_id: str) -> dict:
+    return open_portrait(player_id, "socrates")
+
+
+def open_portrait(player_id: str, philosopher_id: str) -> dict:
     """Resume existing conversations. A deterministic id makes concurrent first visits safe."""
-    latest = get_turns(player_id, "socrates", limit=1)
+    latest = get_turns(player_id, philosopher_id, limit=1)
     if latest:
         return latest[0]
     opening = {
         "player_id": player_id,
-        "philosopher_id": "socrates",
+        "philosopher_id": philosopher_id,
         "kind": "opening",
-        "assistant_message": OPENING,
+        "assistant_message": OPENING if philosopher_id == "socrates" else GUESTS[philosopher_id].opening,
         "emotion": "questioning",
         "turn_index": 0,
         "created_at": datetime.now(timezone.utc),
     }
     _collection().update_one(
-        {"_id": f"socrates:opening:{player_id}"}, {"$setOnInsert": opening}, upsert=True
+        {"_id": f"{philosopher_id}:opening:{player_id}"}, {"$setOnInsert": opening}, upsert=True
     )
-    return get_turns(player_id, "socrates", limit=1)[0]
+    return get_turns(player_id, philosopher_id, limit=1)[0]
 
 
 def save_turn(
@@ -67,7 +72,7 @@ def save_turn(
         "created_at": datetime.now(timezone.utc),
     }
 
-    if philosopher_id == "socrates":
+    if philosopher_id in PORTRAITS:
         document.update(kind="dialogue", emotion=emotion if emotion in EMOTIONS else "calm")
         if turn_index is not None:
             document["turn_index"] = turn_index
@@ -105,7 +110,7 @@ def get_turns(
     documents.reverse()
 
     for document in documents:
-        if philosopher_id == "socrates":
+        if philosopher_id in PORTRAITS:
             document["assistant_message"], legacy = split_emotion(document["assistant_message"])
             if document.get("emotion") not in EMOTIONS:
                 document["emotion"] = legacy

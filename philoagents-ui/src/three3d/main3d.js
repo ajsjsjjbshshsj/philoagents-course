@@ -1,11 +1,12 @@
 // 哲学小镇 3D 入口：第一人称漫游 + 点击/走近对话。
 // 与 Phaser 版并存：index.html 是 2D 版，3d.html 是本入口，后端接口共用。
 import * as THREE from 'three';
-import { distanceFocus } from './distanceFocus';
+import { createCinema } from './cinema';
 import { buildHall } from './hall';
 import { PHILOSOPHERS } from './philosophers';
-import { createSocrates } from './socratesBillboard';
-import { buildWorld, buildPhilosopherFigure, DAY, DUSK } from './scene';
+import { portraitURL } from '../classes/SocratesPortrait';
+import { createBillboard } from './socratesBillboard';
+import { buildWorld, DAY, DUSK } from './scene';
 import DialogueManager from '../classes/DialogueManager';
 
 const $ = (id) => document.getElementById(id);
@@ -37,17 +38,18 @@ sun.shadow.camera.right = 48;
 sun.shadow.camera.top = 48;
 sun.shadow.camera.bottom = -48;
 sun.shadow.camera.far = 140;
-sun.shadow.bias = -0.0004;
+sun.shadow.bias = -0.00024;
+sun.shadow.normalBias = .026;
 scene.add(sun);
 scene.add(sun.target);
 
 const world = buildWorld(scene);
 const hall = buildHall(scene, world.colliders, canvas.dataset.hallModel, renderer);
-const drawFocused = distanceFocus(renderer, camera);
+const cinema = createCinema(renderer, scene, camera);
 
 const figures = new Map();
 PHILOSOPHERS.forEach((p) => {
-  const fig = p.id === 'socrates' ? createSocrates(p, renderer) : buildPhilosopherFigure(p);
+  const fig = createBillboard(p, renderer, hall.stone);
   scene.add(fig.group);
   figures.set(p.id, { data: p, ...fig });
 });
@@ -69,6 +71,7 @@ function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  cinema.resize();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -76,18 +79,18 @@ resize();
 if ('ontouchstart' in window) document.body.classList.add('touch');
 
 const socrates = figures.get('socrates');
-world.drawBoard('哲学小镇', ['走近苏格拉底', '按空格交谈']);
+world.drawBoard('哲学小镇', ['选择一位哲学家', '走近后按空格交谈']);
 
 // ---------- 对话面板 ----------
 let active = null;
 const dialogue = new DialogueManager({
-  philosophers: [{ id: socrates.data.id, displayName: socrates.data.zh }],
+  philosophers: PHILOSOPHERS,
 }, {
   inlineHistory: true,
-  onEmotion: socrates.change,
+  onEmotion(emotion) { if (active) figures.get(active.id).change(emotion); },
   onClose() {
+    if (active) figures.get(active.id).group.visible = true;
     active = null;
-    socrates.group.visible = true;
     document.body.classList.remove('talking');
     canvas.focus({ preventScroll: true });
   },
@@ -95,10 +98,12 @@ const dialogue = new DialogueManager({
 dialogue.initialize();
 
 function openDialogue(p) {
-  if (!p || p.id !== 'socrates' || active) return;
+  if (!p || active) return;
   active = p;
   // Keep one visible face. The plane still tracks the emotion behind the portrait.
-  socrates.group.visible = false;
+  const figure = figures.get(p.id);
+  figure.preload();
+  figure.group.visible = false;
   autoWalk = null;
   keys.clear();
   if (dragging && canvas.hasPointerCapture(dragging.id)) canvas.releasePointerCapture(dragging.id);
@@ -112,8 +117,34 @@ function openDialogue(p) {
 
 $('approach').addEventListener('click', () => goTalk(socrates.data));
 
+const directory = $('directory');
+$('choose').onclick = () => {
+  if (active) return;
+  autoWalk = null;
+  keys.clear();
+  joyEnd();
+  directory.showModal();
+};
+$('directory-close').onclick = () => directory.close();
+directory.onclose = () => canvas.focus({ preventScroll: true });
+for (const person of PHILOSOPHERS) {
+  const button = document.createElement('button');
+  button.dataset.person = person.id;
+  const image = new Image();
+  image.src = portraitURL('calm', person.id);
+  image.alt = '';
+  const title = document.createElement('span');
+  title.textContent = person.zh;
+  button.append(image, title);
+  button.onclick = () => {
+    directory.close();
+    goTalk(person);
+  };
+  $('visitors').append(button);
+}
+
 function goTalk(p) {
-  if (p.id !== 'socrates' || active) return;
+  if (active) return;
   if (!started) startRoam();
   if (overview) toggleOverview(false);
   const target = new THREE.Vector3(p.pos[0], 1.7, p.pos[1]);
@@ -122,11 +153,14 @@ function goTalk(p) {
     return;
   }
   const waypoints = routeTo(target);
-  if (waypoints.length) autoWalk = { waypoints, philosopher: p };
+  if (waypoints.length) {
+    figures.get(p.id).preload();
+    autoWalk = { waypoints, philosopher: p };
+  }
 }
 
 // Search only on click. Use the same collision checks as walking, including the
-// hall's two doorways. Stop on the accessible side of the portrait.
+// hall's entrance. Stop on the accessible side of the portrait.
 function routeTo(target) {
   const start = player.pos.clone();
   const queue = [start];
@@ -183,6 +217,7 @@ function faceToward(point) {
 
 // ---------- 输入：键盘 / 拖动环视 / 点击人物 / 摇杆 ----------
 window.addEventListener('keydown', (e) => {
+  if (directory.open) return;
   if (active) {
     if (e.key === 'Escape') dialogue.closeDialogue();
     return;
@@ -383,7 +418,7 @@ function tick() {
     }
   });
 
-  if (started && !overview && !active) {
+  if (started && !overview && !active && !directory.open) {
     const forward = new THREE.Vector3(Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const right = new THREE.Vector3(Math.cos(player.yaw), 0, Math.sin(player.yaw));
     const move = new THREE.Vector3();
@@ -429,7 +464,6 @@ function tick() {
   nearest = null;
   let nearestDist = 2.1;
   PHILOSOPHERS.forEach((p) => {
-    if (p.id !== 'socrates') return;
     const d = Math.hypot(player.pos.x - p.pos[0], player.pos.z - p.pos[1]);
     if (d < nearestDist) {
       nearestDist = d;
@@ -447,8 +481,8 @@ function tick() {
   }
 
   // 相机
-  scene.fog.near = overview ? 55 : 7;
-  scene.fog.far = overview ? 165 : 61;
+  scene.fog.near = overview ? 55 : 4.5;
+  scene.fog.far = overview ? 165 : 46;
   if (overview) {
     camera.position.lerp(overviewPos, Math.min(1, dt * 2.4));
     camTarget.lerp(new THREE.Vector3(0, 0, -2), Math.min(1, dt * 2.4));
@@ -466,9 +500,12 @@ function tick() {
   }
 
   hall.update(t, 1 - (envTarget.glass - DAY.glass) * .9);
-  socrates.update(player.pos);
+  for (const figure of figures.values()) figure.update(player.pos);
+  const subject = active || autoWalk?.philosopher || nearest || socrates.data;
+  const objective = autoWalk ? `正在走向${subject.zh}　·　移动可取消` : '走近任意一位哲学家，按空格交谈';
+  if ($('objective').textContent !== objective) $('objective').textContent = objective;
   if (overview) renderer.render(scene, camera);
-  else drawFocused(scene);
+  else cinema.draw(figures.get(subject.id).group.position);
 }
 applyEnv(DAY);
 tick();
@@ -478,7 +515,9 @@ window.__philo3d = {
   get started() { return started; },
   get activeId() { return active ? active.id : null; },
   get direction() { return [player.yaw, player.pitch]; },
+  cinema: cinema.settings,
   get portrait() { return socrates.status(); },
+  portraitOf(id) { return figures.get(id)?.status(); },
   get playerPos() { return [player.pos.x, player.pos.z]; },
   philosophers: PHILOSOPHERS.map((p) => p.id),
   start: startRoam,

@@ -87,12 +87,13 @@ export function createHistoryPanel(scene, portrait = null) {
     }
 
     function addBubble(speaker, text, isPlayer, turn) {
-        const shareable = picker.value === 'socrates';
+        const shareable = !!portrait || picker.value === 'socrates';
+        const philosopher_id = picker.value;
         const bubble = document.createElement(shareable ? 'button' : 'div');
         if (shareable) {
             bubble.className = 'history-line';
             bubble.title = '点击对白刻入石板';
-            bubble.onclick = () => offerInscription(turn);
+            bubble.onclick = () => offerInscription({ ...turn, philosopher_id });
         }
 
         bubble.textContent = `${speaker}\n${text}`;
@@ -166,5 +167,5 @@ export function createHistoryPanel(scene, portrait = null) {
         button.remove();
         panel.remove();
     });
-    return { hide };
+    return { hide, select(id) { if (portrait) picker.value = id; } };
 }

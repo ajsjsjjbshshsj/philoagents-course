@@ -1,6 +1,10 @@
+import { portraitById } from '../three3d/philosophers.js';
+
 export const emotions = ['calm', 'questioning', 'laughing', 'serious', 'thinking', 'surprised'];
-export const portraitURL = emotion =>
-  `assets/portraits/socrates/socrates-${emotions.includes(emotion) ? emotion : 'calm'}.png`;
+export function portraitURL(emotion, id = 'socrates') {
+  const key = emotions.includes(emotion) ? emotion : 'calm';
+  return `assets/portraits/${id}/${id}-${key}.${id === 'socrates' ? 'png' : 'jpg'}`;
+}
 
 export default class SocratesPortrait {
   constructor(onClose, onSelect, onEmotion) {
@@ -35,15 +39,21 @@ export default class SocratesPortrait {
     document.body.append(this.root);
   }
 
-  open(input) {
+  open(input, id = 'socrates') {
+    const person = portraitById.get(id);
+    this.root.querySelector('h2').textContent = person.zh;
+    this.root.querySelector('header span').textContent = person.name;
     this.entry.append(input);
     this.root.hidden = false;
-    if (!this.images) {
+    if (this.id !== id) {
+      this.id = id;
       const art = this.root.querySelector('.socrates-art');
+      art.replaceChildren();
       this.images = emotions.map(emotion => {
         const image = new Image();
         image.alt = '';
-        image.src = portraitURL(emotion);
+        if (id === 'confucius' || id === 'keynes') image.style.transform = 'scale(1.045)';
+        image.src = portraitURL(emotion, id);
         image.dataset.emotion = emotion;
         art.append(image);
         return image;
@@ -70,7 +80,7 @@ export default class SocratesPortrait {
   }
 
   complete(message, result) {
-    this.turn = { user_message: message, assistant_message: result.response,
+    this.turn = { philosopher_id: this.id, user_message: message, assistant_message: result.response,
       emotion: result.emotion, turn_index: result.turn_index };
     this.change(result.emotion);
   }

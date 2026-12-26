@@ -9,13 +9,13 @@ const replies = [
 // Only the player's response starts a model turn.
 export function showOpening(portrait, turn, submit) {
   portrait.display(turn.user_message || '', turn.assistant_message);
-  portrait.turn = turn;
+  portrait.turn = { ...turn, philosopher_id: portrait.id };
   portrait.change(turn.emotion);
   if (turn.kind !== 'opening') return;
 
   const choices = document.createElement('div');
   choices.className = 'socrates-choices';
-  for (const reply of replies) {
+  for (const reply of turn.replies || replies) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = reply;

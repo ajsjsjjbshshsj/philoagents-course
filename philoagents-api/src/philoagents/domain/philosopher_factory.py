@@ -1,3 +1,4 @@
+from philoagents.domain.cast import GUESTS
 from philoagents.domain.exceptions import (
     PhilosopherNameNotFound,
     PhilosopherPerspectiveNotFound,
@@ -74,6 +75,11 @@ a mystical phenomenon. He encourages you to explore whether AI could develop
 a form of artificial consciousness or if it will always remain a tool—no matter 
 how advanced.""",
 }
+
+for _id, _guest in GUESTS.items():
+    PHILOSOPHER_NAMES[_id] = _guest.name
+    PHILOSOPHER_PERSPECTIVES[_id] = _guest.perspective
+    PHILOSOPHER_STYLES[_id] = _guest.style
 
 AVAILABLE_PHILOSOPHERS = list(PHILOSOPHER_STYLES.keys())
 

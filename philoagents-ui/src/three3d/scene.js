@@ -682,7 +682,7 @@ export function buildWorld(scene) {
 
 export const DAY = {
   sky: new THREE.Color(0x9ec8e8),
-  fog: new THREE.Color(0xe7d7c5),
+  fog: new THREE.Color(0xc7ad90),
   sunColor: new THREE.Color(0xffdfb5),
   sunIntensity: 2.42,
   sunPos: new THREE.Vector3(-46, 25, 10),

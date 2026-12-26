@@ -1,0 +1,86 @@
+name: philoagents-prod
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  mongo:
+    <<: *runtime
+    image: mongo:7.0.48
+    command: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.35"]
+    mem_limit: 1100m
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set a random hex password}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set another random hex password}
+    volumes:
+      - database:/data/db
+      - ./init-mongo.js:/docker-entrypoint-initdb.d/create-app.js:ro
+    networks: [storage]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"]
+      interval: 30s
+      timeout: 12s
+      start_period: 45s
+      retries: 3
+
+  api:
+    <<: *runtime
+    build:
+      context: ../../philoagents-api
+      dockerfile: Dockerfile.prod
+    mem_limit: 1500m
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks: [storage, edge]
+    environment:
+      MONGO_URI: mongodb://game:${APP_DB_PASSWORD:?required}@mongo:27017/philoagents?authSource=philoagents&directConnection=true&serverSelectionTimeoutMS=5000
+      MONGO_DB_NAME: philoagents
+      EMBEDDING_PROVIDER: siliconflow
+      SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:?required}
+      EMBEDDING_TIMEOUT_SECONDS: "1.5"
+      EMBEDDING_COOLDOWN_SECONDS: "15"
+      ENGLISH_MIN_SCORE: "0.45"
+      QWEN_API_KEY: ${QWEN_API_KEY:?required}
+      QWEN_MODEL: ${QWEN_MODEL:-qwen3.8-flash}
+      SESSION_SECRET: ${SESSION_SECRET:?required}
+      CORS_ORIGINS: ${GAME_ORIGIN:?set the HTTPS game origin}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  caddy:
+    <<: *runtime
+    image: caddy:2-alpine
+    mem_limit: 160m
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API hostname}
+      GAME_ORIGIN: ${GAME_ORIGIN:?required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - caddy_config:/config
+
+networks:
+  edge: {}
+  storage:
+    internal: true
+volumes:
+  database:
+  tls:
+  caddy_config:

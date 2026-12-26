@@ -1,13 +1,19 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { LIGHT_LAYER } from './cinemaConfig';
 import { column } from './scene';
 import { marble, glass, pavement, caustic } from './hallTextures';
 
 // Integrate the blurred reflection of the two window banks on rough stone.
 // The virtual ray hits the side wall, so the glints shift with the viewer.
 function stoneFloor(stone) {
+  const normalMap = stone.normalMap.clone();
+  const roughnessMap = stone.roughnessMap.clone();
+  normalMap.repeat.set(12, 20);
+  roughnessMap.repeat.copy(normalMap.repeat);
   const material = new THREE.MeshStandardMaterial({
-    map: pavement(stone), roughness: .65, color: 0xb9b5b0, metalness: .13,
+    map: pavement(stone.map), normalMap, roughnessMap,
+    normalScale: new THREE.Vector2(.56, .56), roughness: .98, color: 0xbfb9b2, metalness: .015,
   });
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
@@ -20,7 +26,7 @@ function stoneFloor(stone) {
       float pane = (1. - smoothstep(.2, 1.9, center)) *
         smoothstep(.25, 1.75, hit.x) * (1. - smoothstep(4., 7., hit.x));
       float fade = smoothstep(6.9, 9., hit.y) * (1. - smoothstep(25., 27.1, hit.y));
-      outgoingLight += vec3(.8,.82,.88) * pane * fade * (.08 + .11 * pow(max(0.,1.+ray.y), 3.));
+      outgoingLight += vec3(.8,.82,.88) * pane * fade * (.034 + .058 * pow(max(0.,1.+ray.y), 3.));
       #include <opaque_fragment>
     `);
   };
@@ -34,14 +40,23 @@ const sides = [-1, 1];
 export function buildHall(scene, colliders, modelUrl, renderer) {
   const stone = marble();
   const structure = new THREE.Group();
-  const trim = new THREE.MeshStandardMaterial({ color: 0xdacec1, map: stone, vertexColors: true });
-  const wall = new THREE.MeshStandardMaterial({ color: 0xaba49c, map: stone });
+  const trim = new THREE.MeshStandardMaterial({ color: 0xe1dacf, ...stone, vertexColors: true, roughness: .9 });
+  const wall = new THREE.MeshStandardMaterial({ color: 0xbcb4ab, ...stone, roughness: .97 });
   const windowMat = new THREE.MeshBasicMaterial({
     map: glass(), alphaTest: .5, side: THREE.DoubleSide, color: new THREE.Color(1.65, 1.5, 1.4),
   });
   const batches = new Map();
   function add(geo, mat, x, y, z) {
     if (!batches.has(mat)) batches.set(mat, []);
+    if (mat !== windowMat) {
+      const { uv } = geo.attributes;
+      const { width, height, depth } = geo.parameters || {};
+      const repeatX = width ? Math.max(width, depth) / 2.8 : 1;
+      const repeatY = height ? height / 2.8 : 1;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * repeatX, uv.getY(i) * repeatY);
+      }
+    }
     if (mat === trim) {
       const pos = geo.attributes.position;
       const colors = [];
@@ -119,10 +134,21 @@ export function buildHall(scene, colliders, modelUrl, renderer) {
       add(new THREE.BoxGeometry(1.95, 2.9, .4).rotateZ(side * .72), wall, side * 1.73, 5.05, z);
     }
   }
+  // The north bay terminates in paired lancets. Its recessed backing hides the sky.
+  block(3.7, 5, .28, 0, 2.5, 6.72);
+  for (const side of sides) {
+    add(new THREE.PlaneGeometry(1.46, 3.24), windowMat, side * .76, 2.12, 7.01);
+    arch(side * .76, 2.94, 7.1, .74, 0, .84, .08);
+  }
+  block(.13, 3.55, .34, 0, 1.88, 7.07, trim);
+  block(3.44, .52, .78, 0, .26, 7.04, trim);
+  block(3.5, .09, .9, 0, .54, 7.04, trim);
   block(12.6, .35, 20.6, 0, 8.64, 17);
   for (const [material, geometry] of batches) {
     const mesh = new THREE.Mesh(mergeGeometries(geometry), material);
     mesh.castShadow = mesh.receiveShadow = material !== windowMat;
+    mesh.layers.enable(LIGHT_LAYER);
+    mesh.userData.emitLight = material === windowMat;
     structure.add(mesh);
   }
   scene.add(structure);
@@ -144,18 +170,20 @@ export function buildHall(scene, colliders, modelUrl, renderer) {
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, .038, 17);
   floor.receiveShadow = true;
+  floor.layers.enable(LIGHT_LAYER);
   scene.add(floor);
 
   const updateLight = addWindowLight(scene);
   return {
+    stone,
     update: updateLight,
     collide(pos) {
       if (pos.z > 6.5 && pos.z < 27.5 && Math.abs(pos.x) > 5.35 && Math.abs(pos.x) < 6.7) {
         pos.x = Math.sign(pos.x) * (Math.abs(pos.x) < 6 ? 5.35 : 6.7);
       }
       for (const z of [7, 27]) {
-        if (Math.abs(pos.x) > 1.31 && Math.abs(pos.x) < 6.65 && Math.abs(pos.z - z) < .57) {
-          pos.z = z + (pos.z < z ? -.57 : .57);
+        if ((z === 7 || Math.abs(pos.x) > 1.31) && Math.abs(pos.x) < 6.65 && Math.abs(pos.z - z) < .74) {
+          pos.z = z + (pos.z < z ? -.74 : .74);
         }
       }
     },
@@ -190,6 +218,8 @@ function addWindowLight(scene) {
   for (const z of bays) {
     const beam = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 4.8), shafts);
     beam.position.set(0, .6, z - 1.3);
+    beam.layers.enable(LIGHT_LAYER);
+    beam.userData.emitLight = true;
     scene.add(beam);
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.6), glow);
     patch.rotation.set(-Math.PI / 2, .214, 0, 'YXZ');
@@ -210,7 +240,7 @@ function addWindowLight(scene) {
   scene.add(motes);
   return (t, daylight) => {
     shafts.uniforms.strength.value = daylight;
-    glow.opacity = .19 * daylight;
+    glow.opacity = .15 * daylight;
     motes.material.opacity = .28 * daylight;
     motes.position.set(.11 * Math.cos(.4 * t), .18 * Math.sin(.34 * t), .09 * Math.sin(.22 * t));
   };

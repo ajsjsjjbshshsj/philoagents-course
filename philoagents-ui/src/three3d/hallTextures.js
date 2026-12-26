@@ -1,21 +1,57 @@
 import * as THREE from 'three';
 import { canvasTexture } from './scene';
 
-// Fine grain and veins shared by the stone courses, shafts and paving.
+// Seamless mineral veins and pits. All three PBR maps sample the same height field.
 export function marble() {
-  return canvasTexture(512, 512, (ctx, w, h) => {
-    const map = ctx.createImageData(w, h);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = (x + y * w) * 4;
-        const fold = Math.sin(x / 35 + Math.sin(y / 17)) + Math.sin((x + y) / 9) * .25;
-        const vein = Math.sin(x / 52 + y / 45 + fold + .05 * Math.sin(x + y / 2));
-        const v = 233 + Math.random() * 13 + fold * 6 - 34 * Math.exp(-Math.abs(vein) * 29);
-        map.data.set([v, v - 3, v - 8, 255], i);
+  const n = 512;
+  const height = new Float32Array(n * n);
+  const rough = new Uint8Array(n * n);
+  const map = canvasTexture(n, n, ctx => {
+    const image = ctx.createImageData(n, n);
+    const pixels = image.data;
+    const { sin, cos, abs, exp, PI } = Math;
+    for (let y = 0; y < n; y++) {
+      const v = y * 2 * PI / n;
+      for (let x = 0; x < n; x++) {
+        const u = x * 2 * PI / n;
+        const i = x + y * n;
+        const grain = Math.random() - .5;
+        const quartz = cos(6*u + 4*v) * sin(7*v - 3*u) + .45 * cos(17*u - 11*v);
+        const fold = sin(2*u - v) + .6 * sin(3*v + 2*u) + .24 * quartz;
+        const seam = 2*u + v + .47 * fold + .042 * sin(27*u + 19*v) + .03 * grain;
+        const vein = exp(-abs(sin(seam)) * 44) + .38 * exp(-abs(sin(seam + .33 * quartz)) * 55);
+        const d = 5 * fold + 5 * quartz + 10 * grain - 43 * vein;
+        pixels[4*i] = 234 + d;
+        pixels[4*i+1] = 228 + d + 4 * vein;
+        pixels[4*i+2] = 218 + d + 11 * vein;
+        pixels[4*i+3] = 255;
+        height[i] = fold * 1.4 + quartz * .46 - vein * .42 + grain * .115;
+        rough[i] = 211 + 9 * quartz + 18 * vein + 20 * grain;
       }
     }
-    ctx.putImageData(map, 0, 0);
+    ctx.putImageData(image, 0, 0);
   });
+  const normalMap = canvasTexture(n, n, ctx => {
+    const image = ctx.createImageData(n, n);
+    for (let i = 0; i < height.length; i++) {
+      const x = i % n, row = i - x;
+      const dx = height[row + (x+n-1)%n] - height[row + (x+1)%n];
+      const dy = height[(i+n)%height.length] - height[(i+height.length-n)%height.length];
+      const k = 127 / Math.hypot(dx, dy, 1);
+      image.data.set([128 + dx*k, 128 + dy*k, 128 + k, 255], i*4);
+    }
+    ctx.putImageData(image, 0, 0);
+  });
+  const roughnessMap = canvasTexture(n, n, ctx => {
+    const image = ctx.createImageData(n, n);
+    rough.forEach((r, i) => image.data.set([r, r, r, 255], i*4));
+    ctx.putImageData(image, 0, 0);
+  });
+  normalMap.colorSpace = roughnessMap.colorSpace = THREE.NoColorSpace;
+  for (const tex of [map, normalMap, roughnessMap]) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  }
+  return { map, normalMap, roughnessMap };
 }
 
 export function glass() {
@@ -79,7 +115,7 @@ export function pavement(stone) {
     for (let y = 0; y < 2000; y += 100) {
       for (let x = 0; x < 1200; x += 100) {
         ctx.drawImage(stone.image, x + 1, y + 1, 99, 99);
-        ctx.fillStyle = 'rgba(75,66,58,' + (.06 + Math.random() * .15) + ')';
+        ctx.fillStyle = 'rgba(75,66,58,' + (.08 + Math.random() * .09) + ')';
         ctx.fillRect(x, y, 100, 100);
       }
     }
@@ -115,7 +151,7 @@ export function pavement(stone) {
 // One light map per bay. Its long axis follows the afternoon sun.
 export function caustic() {
   return canvasTexture(768, 256, ctx => {
-    ctx.filter = 'blur(9px)';
+    ctx.filter = 'blur(15px) saturate(67%)';
     const colors = ['#ffc569', '#508ad8', '#4899d8', '#d35e50', '#fff1dd'];
     for (let x = 40; x < 715; x += 57) {
       for (let y = 48; y < 222; y += 45) {

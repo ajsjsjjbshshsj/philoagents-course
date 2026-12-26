@@ -5,6 +5,12 @@ const path = require("path");
 const TerserPlugin = require("terser-webpack-plugin");
 const webpack = require("webpack");
 
+// Only this public origin is exposed to the browser, never server credentials.
+const apiOrigin = process.env.PHILOAGENTS_API_URL || "";
+if (apiOrigin && (!apiOrigin.startsWith("https://") || new URL(apiOrigin).origin !== apiOrigin)) {
+    throw new Error("PHILOAGENTS_API_URL must be an HTTPS origin without a trailing slash");
+}
+
 const line = "---------------------------------------------------------";
 const msg = `❤️❤️❤️ Tell us about your game! - games@phaser.io ❤️❤️❤️`;
 process.stdout.write(`${line}\n${msg}\n${line}\n`);
@@ -58,6 +64,7 @@ module.exports = {
     plugins: [
         new CleanWebpackPlugin(),
         new webpack.DefinePlugin({
+            __PHILOAGENTS_API_ORIGIN__: JSON.stringify(apiOrigin),
             "typeof CANVAS_RENDERER": JSON.stringify(true),
             "typeof WEBGL_RENDERER": JSON.stringify(true),
             "typeof WEBGL_DEBUG": JSON.stringify(false),

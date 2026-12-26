@@ -1,0 +1,502 @@
+[
+  {
+    "speaker": "socrates",
+    "query": "我看了几个短视频就觉得自己懂了，怎么知道不是错觉？",
+    "terms": "ignorance|know|wisdom"
+  },
+  {
+    "speaker": "socrates",
+    "query": "同事都让我别再较真了，追根究底有什么用？",
+    "terms": "examin|inquir|question|elench"
+  },
+  {
+    "speaker": "socrates",
+    "query": "老板让我做亏心事，我怕丢工作就照办吗？",
+    "terms": "injustice|wrong|unjust"
+  },
+  {
+    "speaker": "socrates",
+    "query": "毕业后除了挣钱，还该花时间照顾什么？",
+    "terms": "soul|wealth|virtue"
+  },
+  {
+    "speaker": "socrates",
+    "query": "被人造谣了，我也造他的谣行吗？",
+    "terms": "retaliat|injur|wrong|evil"
+  },
+  {
+    "speaker": "socrates",
+    "query": "明明是冤案，有机会逃走干嘛不走？",
+    "terms": "escape|law|prison"
+  },
+  {
+    "speaker": "socrates",
+    "query": "我越想越怕哪天自己会消失。",
+    "terms": "death|dying|dead"
+  },
+  {
+    "speaker": "socrates",
+    "query": "一群人都觉得我错了，我是不是就错了？",
+    "terms": "majority|opinion|many|multitude"
+  },
+  {
+    "speaker": "socrates",
+    "query": "老爸那么优秀，怎么没把我教成他那样？",
+    "terms": "teach|father|son"
+  },
+  {
+    "speaker": "plato",
+    "query": "我喜欢的到底是这个人还是我幻想出来的样子？",
+    "terms": "love|beaut|desire"
+  },
+  {
+    "speaker": "plato",
+    "query": "每天刷到的都是算法挑的，我怎么知道外面真实的世界？",
+    "terms": "cave|shadow|prison|appearance"
+  },
+  {
+    "speaker": "plato",
+    "query": "明知道该睡了，手还是忍不住刷手机。",
+    "terms": "appetite|desire|reason|soul"
+  },
+  {
+    "speaker": "plato",
+    "query": "要是做坏事绝不会被发现，还值得做个好人吗？",
+    "terms": "gyges|justice|unjust"
+  },
+  {
+    "speaker": "plato",
+    "query": "一个只会讨好选民的人能管好城市吗？",
+    "terms": "rhetor|flatter|rul|govern"
+  },
+  {
+    "speaker": "plato",
+    "query": "一首歌让我想起初恋，为什么会这样？",
+    "terms": "recollect|remember|memory"
+  },
+  {
+    "speaker": "plato",
+    "query": "我从小总被说女孩子不适合当领导。",
+    "terms": "women|woman|female"
+  },
+  {
+    "speaker": "plato",
+    "query": "学会说服别人就代表我真的懂吗？",
+    "terms": "persua|rhetor|knowledge"
+  },
+  {
+    "speaker": "aristotle",
+    "query": "朋友只在需要我帮忙时才来找我。",
+    "terms": "friend|utility|useful"
+  },
+  {
+    "speaker": "aristotle",
+    "query": "靠打卡坚持早起，久了真能改变性格吗？",
+    "terms": "habit|character|practice"
+  },
+  {
+    "speaker": "aristotle",
+    "query": "该发火的时候忍着也算好脾气吗？",
+    "terms": "anger|angry|mean"
+  },
+  {
+    "speaker": "aristotle",
+    "query": "收入翻倍，为什么我还没过上好日子？",
+    "terms": "wealth|happiness|good life"
+  },
+  {
+    "speaker": "aristotle",
+    "query": "我想一个人住到山里，永远不跟人来往。",
+    "terms": "political|community|city|state"
+  },
+  {
+    "speaker": "aristotle",
+    "query": "明明知道结局很惨，为什么我还爱看？",
+    "terms": "pity|fear|trag|imitat"
+  },
+  {
+    "speaker": "aristotle",
+    "query": "只在镜头前捐款也算大方吗？",
+    "terms": "liberal|genero|virtue|motive"
+  },
+  {
+    "speaker": "aristotle",
+    "query": "演讲前怎样让听众愿意相信我？",
+    "terms": "persua|character|rhetor|credib"
+  },
+  {
+    "speaker": "confucius",
+    "query": "爸妈的决定明显有问题，我该怎么劝？",
+    "terms": "remonstrat|parents|filial"
+  },
+  {
+    "speaker": "confucius",
+    "query": "给爸妈打够生活费就算尽到责任了吧？",
+    "terms": "parent|filial|reveren"
+  },
+  {
+    "speaker": "confucius",
+    "query": "领导自己总迟到，却要求大家守时。",
+    "terms": "govern|example|rectif|conduct"
+  },
+  {
+    "speaker": "confucius",
+    "query": "我背了很多书，遇到问题还是不会想。",
+    "terms": "learn|think|study"
+  },
+  {
+    "speaker": "confucius",
+    "query": "为了升职牺牲原则划算吗？",
+    "terms": "profit|righteous|superior man"
+  },
+  {
+    "speaker": "confucius",
+    "query": "跟比我差的人一起工作能学到什么？",
+    "terms": "learn|teacher|company"
+  },
+  {
+    "speaker": "confucius",
+    "query": "我经常把自己不愿做的活派给新人。",
+    "terms": "reciprocity|do to others|wish"
+  },
+  {
+    "speaker": "confucius",
+    "query": "朋友犯了错，我要一直劝到他改吗？",
+    "terms": "friend|advis|reprov"
+  },
+  {
+    "speaker": "confucius",
+    "query": "家人离世后为什么要守那么久的丧？",
+    "terms": "mourn|funeral|grief"
+  },
+  {
+    "speaker": "newton",
+    "query": "下雨后太阳一出来，天边为什么会有彩色的弧？",
+    "terms": "bow|drop|prism"
+  },
+  {
+    "speaker": "newton",
+    "query": "眼镜边缘看东西有彩边是怎么回事？",
+    "terms": "colour|color|refrang"
+  },
+  {
+    "speaker": "newton",
+    "query": "在冰面上滑出去没人推，怎么还会继续往前？",
+    "terms": "motion|inertia|force"
+  },
+  {
+    "speaker": "newton",
+    "query": "坐在匀速行驶的船里，怎么知道自己动没动？",
+    "terms": "relative|absolute|motion"
+  },
+  {
+    "speaker": "newton",
+    "query": "镜子里的光为什么会往另一边弹？",
+    "terms": "reflexion|reflect|angle"
+  },
+  {
+    "speaker": "newton",
+    "query": "吹出来的肥皂泡怎么有那么多颜色？",
+    "terms": "bubble|thin|colour"
+  },
+  {
+    "speaker": "newton",
+    "query": "我推墙的时候手为什么也会疼？",
+    "terms": "reaction|opposite|mutual"
+  },
+  {
+    "speaker": "newton",
+    "query": "没有证据的猜想可以当成科学结论吗？",
+    "terms": "hypothes|experiment|induct"
+  },
+  {
+    "speaker": "hegel",
+    "query": "我特别在意同事怎么看我，难道我不能自己定义自己？",
+    "terms": "recogn|self.conscious"
+  },
+  {
+    "speaker": "hegel",
+    "query": "老板离了员工什么也做不了，到底谁靠谁？",
+    "terms": "lord|bondsman|master|slave"
+  },
+  {
+    "speaker": "hegel",
+    "query": "离开父母成家以后，我跟原来的家是什么关系？",
+    "terms": "family|marriage|child"
+  },
+  {
+    "speaker": "hegel",
+    "query": "两个人结婚只要彼此喜欢就行吗？",
+    "terms": "marriage|love|family"
+  },
+  {
+    "speaker": "hegel",
+    "query": "社会有那么多规矩，我还能自由吗？",
+    "terms": "freedom|free will|liberty"
+  },
+  {
+    "speaker": "hegel",
+    "query": "每天忙着追自己的目标，怎么可能推动历史？",
+    "terms": "histor|passion|individual"
+  },
+  {
+    "speaker": "hegel",
+    "query": "我眼前看到的东西也会不可靠吗？",
+    "terms": "sense|perce|certainty"
+  },
+  {
+    "speaker": "hegel",
+    "query": "做手工时我才觉得自己真的存在。",
+    "terms": "work|labou?r|consciousness"
+  },
+  {
+    "speaker": "marx",
+    "query": "我做出来的产品自己买不起，还得听它主人使唤。",
+    "terms": "alienat|estrang|product"
+  },
+  {
+    "speaker": "marx",
+    "query": "每天坐满八小时，公司究竟买了我什么？",
+    "terms": "labour.power|labor.power|wage"
+  },
+  {
+    "speaker": "marx",
+    "query": "为什么一到下班老板就想让我再干两个小时？",
+    "terms": "working.day|hours|surplus"
+  },
+  {
+    "speaker": "marx",
+    "query": "我涨薪了，怎么跟老板的差距更大了？",
+    "terms": "wage|profit|capital"
+  },
+  {
+    "speaker": "marx",
+    "query": "一件名牌包怎么就能让人显得高人一等？",
+    "terms": "fetish|commodity|commodities"
+  },
+  {
+    "speaker": "marx",
+    "query": "我没钱买机器，只能一辈子给人打工吗？",
+    "terms": "means of production|proletar|labour.power"
+  },
+  {
+    "speaker": "marx",
+    "query": "几个人一起跟老板谈条件真的更有用吗？",
+    "terms": "union|combination|association|struggle"
+  },
+  {
+    "speaker": "marx",
+    "query": "我有一套自己住的小房子，你会把它收走吗？",
+    "terms": "property|appropriat"
+  },
+  {
+    "speaker": "marx",
+    "query": "光在网上批评社会有用吗？",
+    "terms": "change|practice|interpret"
+  },
+  {
+    "speaker": "nietzsche",
+    "query": "我过得不好，就特别想看到成功的人倒霉。",
+    "terms": "ressentiment|resentment|revenge|slave"
+  },
+  {
+    "speaker": "nietzsche",
+    "query": "如果明天醒来还要一模一样地过今天呢？",
+    "terms": "recurr|eternal|return"
+  },
+  {
+    "speaker": "nietzsche",
+    "query": "我总盼着自己没经历过那次失败。",
+    "terms": "fate|fati|affirm|past"
+  },
+  {
+    "speaker": "nietzsche",
+    "query": "大家都说懂事就是压下自己的欲望。",
+    "terms": "moral|instinct|drive"
+  },
+  {
+    "speaker": "nietzsche",
+    "query": "以前信的东西全塌了，我该靠什么活？",
+    "terms": "nihil|god|meaning|value"
+  },
+  {
+    "speaker": "nietzsche",
+    "query": "我越折磨自己，越觉得自己是个好人。",
+    "terms": "ascetic|guilt|punish"
+  },
+  {
+    "speaker": "nietzsche",
+    "query": "为什么没本事还手的人反倒觉得自己更高尚？",
+    "terms": "slave|revenge|weak|resent"
+  },
+  {
+    "speaker": "nietzsche",
+    "query": "我只想比昨天的自己强一点。",
+    "terms": "overcom|surpass|power"
+  },
+  {
+    "speaker": "turing",
+    "query": "隔着屏幕聊天，我怎么知道对面是人还是程序？",
+    "terms": "imitation|interrogator|machine"
+  },
+  {
+    "speaker": "turing",
+    "query": "能不能让电脑像小孩那样慢慢学规矩？",
+    "terms": "child|educat|learn"
+  },
+  {
+    "speaker": "turing",
+    "query": "程序员自己都没料到的结果能算创造吗？",
+    "terms": "lovelace|surpris|original|new"
+  },
+  {
+    "speaker": "turing",
+    "query": "一台电脑为什么既能打游戏又能算工资？",
+    "terms": "universal|program|simulate"
+  },
+  {
+    "speaker": "turing",
+    "query": "我说了个笑话，机器人笑了，它真的懂吗？",
+    "terms": "consciousness|feel|understand"
+  },
+  {
+    "speaker": "turing",
+    "query": "机器答错一道算术题就一定是坏了吗？",
+    "terms": "mistake|error|arithmetic"
+  },
+  {
+    "speaker": "turing",
+    "query": "人下棋的直觉也能教给电脑吗？",
+    "terms": "chess|game|learn"
+  },
+  {
+    "speaker": "turing",
+    "query": "有没有无论多快的电脑都算不出来的东西？",
+    "terms": "undecid|uncomput|computable|decision"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "玩石头剪刀布总被朋友猜中，怎么出才好？",
+    "terms": "random|strateg|mixed"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "竞拍时我能只算自己的收益吗？",
+    "terms": "strateg|player|other player"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "一方多拿一块钱，另一方就一定少一块吗？",
+    "terms": "zero.sum|sum|gain|loss"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "电脑是怎么记住下一步要干什么的？",
+    "terms": "memory|storage|instruction"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "机器能造出一台和自己一样的机器吗？",
+    "terms": "reproduc|automata|automaton"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "电脑为什么只靠开和关就能算数？",
+    "terms": "binary|digit"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "天气预报怎么靠计算做出来？",
+    "terms": "meteorolog|weather|forecast"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "零件偶尔会坏，整台机器怎么才能可靠？",
+    "terms": "reliab|error|fault"
+  },
+  {
+    "speaker": "kant",
+    "query": "我帮人只为了被夸，这件事还有道德价值吗？",
+    "terms": "duty|inclination|moral worth"
+  },
+  {
+    "speaker": "kant",
+    "query": "借钱明知还不上，先答应了再说行吗？",
+    "terms": "promise|lying|deceiv"
+  },
+  {
+    "speaker": "kant",
+    "query": "招人时只看他能给公司赚多少钱有问题吗？",
+    "terms": "humanity|means|end in itself"
+  },
+  {
+    "speaker": "kant",
+    "query": "大家都插队的话，排队还有意义吗？",
+    "terms": "universal|maxim"
+  },
+  {
+    "speaker": "kant",
+    "query": "家里给我安排好一切，我还能自己做主吗？",
+    "terms": "autonomy|freedom|will"
+  },
+  {
+    "speaker": "kant",
+    "query": "尝过一次甜味之前，我能光靠想象知道它吗？",
+    "terms": "experience|priori|sens"
+  },
+  {
+    "speaker": "kant",
+    "query": "两个国家暂时停火就能一直相安无事吗？",
+    "terms": "war|peace|treaty"
+  },
+  {
+    "speaker": "kant",
+    "query": "一个人很聪明却心术不正，聪明还算优点吗？",
+    "terms": "good will|talent|intelligence"
+  },
+  {
+    "speaker": "keynes",
+    "query": "我们全家都减少消费，为什么邻居店里开始裁员？",
+    "terms": "demand|saving|consum|employment"
+  },
+  {
+    "speaker": "keynes",
+    "query": "银行降息了，老板怎么还不愿意扩厂？",
+    "terms": "invest|efficiency of capital|interest"
+  },
+  {
+    "speaker": "keynes",
+    "query": "大家都把现金攥在手里不肯花怎么办？",
+    "terms": "liquidity|money|hoard"
+  },
+  {
+    "speaker": "keynes",
+    "query": "政府雇人修条路，附近的饭馆也能多挣钱吗？",
+    "terms": "multiplier|public works|employment"
+  },
+  {
+    "speaker": "keynes",
+    "query": "我愿意少拿工资，为什么还是找不到活？",
+    "terms": "unemployment|wage|employment"
+  },
+  {
+    "speaker": "keynes",
+    "query": "炒股到底该选我喜欢的还是别人喜欢的？",
+    "terms": "beauty|opinion|speculat|expectation"
+  },
+  {
+    "speaker": "keynes",
+    "query": "物价一直涨，靠固定退休金生活的人怎么办？",
+    "terms": "annuit|rentier|fixed income|pension"
+  },
+  {
+    "speaker": "keynes",
+    "query": "大家都觉得明年会糟，生意真的会变差吗？",
+    "terms": "expectation|confidence|animal spirits"
+  },
+  {
+    "speaker": "keynes",
+    "query": "技术越来越好，以后我每周能少上几天班吗？",
+    "terms": "leisure|hours|technological"
+  }
+]

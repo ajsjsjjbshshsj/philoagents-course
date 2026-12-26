@@ -181,7 +181,7 @@ class DialogueManager {
     this.streamingText = '';
     const show = text => {
       if (id !== this.dialogueId) return;
-      if (npc.id === 'socrates') this.portrait.display(message, text);
+      if (this.usesPortrait(npc)) this.portrait.display(message, text);
       else this.dialogueBox.show(text, true);
     };
     show('…');
@@ -199,7 +199,7 @@ class DialogueManager {
       }
       if (id !== this.dialogueId) return;
       show(result.response);
-      if (npc.id === 'socrates') this.portrait.complete(message, result);
+      if (this.usesPortrait(npc)) this.portrait.complete(message, result);
     } catch (error) {
       if (id === this.dialogueId) {
         console.error(error);
@@ -209,7 +209,7 @@ class DialogueManager {
       if (id === this.dialogueId) {
         this.currentMessage = '';
         this.isStreaming = false;
-        if (npc.id === 'socrates') this.enableInput();
+        if (this.usesPortrait(npc)) this.enableInput();
       }
     }
   }
@@ -264,18 +264,23 @@ class DialogueManager {
 
   // === Dialogue Flow Control ===
 
+  usesPortrait(npc) {
+    return npc?.id === 'socrates' || npc?.portrait === true;
+  }
+
   async startDialogue(philosopher) {
     this.dialogueId++;
 
     this.activePhilosopher = philosopher;
-    if (philosopher.id === 'socrates') {
+    if (this.usesPortrait(philosopher)) {
       this.scene.player?.body?.setVelocity(0);
       this.dialogueBox?.show('', true);
       this.isTyping = false;
-      this.portrait.open(this.chatInput);
+      this.portrait.open(this.chatInput, philosopher.id);
+      this.history.select(philosopher.id);
       const id = this.dialogueId;
       try {
-        const turn = await ApiService.openSocrates();
+        const turn = await ApiService.openPortrait(philosopher.id);
         if (id !== this.dialogueId) return;
         showOpening(this.portrait, turn, message => this.submitMessage(message));
         this.enableInput();
@@ -319,7 +324,7 @@ class DialogueManager {
   }
 
   continueDialogue() {
-    if (!this.dialogueBox.isVisible() || this.activePhilosopher?.id === 'socrates') return;
+    if (!this.dialogueBox?.isVisible() || this.usesPortrait(this.activePhilosopher)) return;
     
     if (this.isStreaming) {
       this.skipStreaming();

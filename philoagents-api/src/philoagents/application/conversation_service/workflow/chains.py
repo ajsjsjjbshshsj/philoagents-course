@@ -3,6 +3,7 @@ from langchain_openai import ChatOpenAI
 
 from philoagents.application.conversation_service.workflow.tools import get_tools
 from philoagents.config import settings
+from philoagents.infrastructure.trial_budget import model_options
 from philoagents.domain.prompts import (
     CONTEXT_SUMMARY_PROMPT,
     EXTEND_SUMMARY_PROMPT,
@@ -16,6 +17,7 @@ def get_chat_model(temperature: float = 0.7) -> ChatOpenAI:
         raise RuntimeError("QWEN_API_KEY is not set. The philosopher cannot answer.")
 
     return ChatOpenAI(
+        **model_options(),
         api_key=settings.QWEN_API_KEY,
         base_url=settings.QWEN_BASE_URL,
         model=settings.QWEN_MODEL,
@@ -24,8 +26,9 @@ def get_chat_model(temperature: float = 0.7) -> ChatOpenAI:
     )
 
 
-def get_philosopher_response_chain():
-    return get_philosopher_prompt() | get_chat_model().bind_tools(get_tools())
+def get_philosopher_response_chain(*, with_tools: bool = True):
+    model = get_chat_model()
+    return get_philosopher_prompt() | (model.bind_tools(get_tools()) if with_tools else model)
 
 
 def get_conversation_summary_chain(summary: str = ""):

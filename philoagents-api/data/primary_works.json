@@ -1,0 +1,629 @@
+{
+  "von-neumann": [
+    {
+      "url": "https://people.csail.mit.edu/ledlie/resources/papers/1963/neuman63.html",
+      "title": "Preliminary Discussion of the Logical Design of an Electronic Computing Instrument",
+      "authors": "Arthur W. Burks, Herman H. Goldstine and John von Neumann"
+    },
+    {
+      "url": "https://www.dna.caltech.edu/courses/cs191/paperscs191/vonneumann1951.pdf",
+      "title": "The General and Logical Theory of Automata",
+      "pages": [
+        [
+          2,
+          17
+        ]
+      ]
+    },
+    {
+      "url": "https://hsnamkoong.github.io/assets/pdf/TheMathematician.pdf",
+      "title": "The Mathematician",
+      "pages": [
+        [
+          1,
+          10
+        ]
+      ]
+    },
+    {
+      "url": "https://www.mit.edu/~6.454/papers/pierce_1952.pdf",
+      "title": "Probabilistic Logics and the Synthesis of Reliable Organisms from Unreliable Components",
+      "pages": [
+        [
+          9,
+          16
+        ],
+        [
+          28,
+          41
+        ],
+        [
+          54,
+          65
+        ]
+      ],
+      "authors": "John von Neumann (lectures, notes by R. S. Pierce)"
+    },
+    {
+      "url": "https://ics.uci.edu/~jajones/INF102-S18/readings/01_vonneumann.pdf",
+      "title": "First Draft of a Report on the EDVAC",
+      "pages": [
+        [
+          7,
+          14
+        ]
+      ]
+    },
+    {
+      "url": "https://competitionandappropriation.econ.ucla.edu/wp-content/uploads/sites/95/2017/08/VonNeumannGrowthFixedPoint.pdf",
+      "title": "A Model of General Economic Equilibrium",
+      "pages": [
+        [
+          2,
+          5
+        ],
+        [
+          9,
+          10
+        ]
+      ]
+    },
+    {
+      "url": "https://sseh.uchicago.edu/doc/von_Neumann_1955.pdf",
+      "title": "Can We Survive Technology?",
+      "pages": [
+        [
+          1,
+          16
+        ]
+      ]
+    },
+    {
+      "url": "https://cs.uwaterloo.ca/~y328yu/classics/vonNeumann.pdf",
+      "title": "On the Theory of Games of Strategy",
+      "authors": "John von Neumann, translated by Sonya Bargmann",
+      "pages": [
+        [
+          1,
+          13
+        ],
+        [
+          23,
+          30
+        ]
+      ],
+      "ocr": "facing"
+    },
+    {
+      "url": "https://www.vorticity.de/_edu/charney_et_al_numerical_integration_of_the_barotropic_vorticity_equation.pdf",
+      "title": "Numerical Integration of the Barotropic Vorticity Equation",
+      "authors": "Jule G. Charney, Ragnar Fjørtoft and John von Neumann",
+      "pages": [
+        [
+          2,
+          2
+        ]
+      ],
+      "ocr": "single"
+    },
+    {
+      "url": "https://mcnp.lanl.gov/pdf_files/InBook_Computing_1961_Neumann_JohnVonNeumannCollectedWorks_VariousTechniquesUsedinConnectionwithRandomDigits.pdf",
+      "title": "Various Techniques Used in Connection With Random Digits",
+      "authors": "John von Neumann, summarized by George E. Forsythe",
+      "pages": [
+        [
+          1,
+          1
+        ]
+      ],
+      "ocr": "single",
+      "summary": true
+    }
+  ],
+  "keynes": [
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch01.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch02.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch03.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch05.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch08.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch09.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch10.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch11.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch12.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch13.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch15.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch18.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch19.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch22.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch24.htm",
+      "title": "The General Theory of Employment, Interest and Money"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/Economic_Possibilities_for_our_Grandchildren.htm",
+      "title": "Economic Possibilities for our Grandchildren"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/The_End_of_Laissez-Faire.htm",
+      "title": "The End of Laissez-Faire"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/Saving_and_Spending.htm",
+      "title": "Saving and Spending"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/The_Great_Slump_of_1930.htm",
+      "title": "The Great Slump of 1930"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/A_Programme_of_Expansion.htm",
+      "title": "A Programme of Expansion",
+      "authors": "John Maynard Keynes and Hubert D. Henderson"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/The_End_of_the_Gold_Standard.htm",
+      "title": "The End of the Gold Standard"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/Am_I_a_Liberal.htm",
+      "title": "Am I a Liberal"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/The_Economic_Consequences_of_Mr._Churchill.htm",
+      "title": "The Economic Consequences of Mr. Churchill"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/The_Consequences_to_the_Banks_of_the_Collapse_of_Money_Values.htm",
+      "title": "The Consequences to the Banks of the Collapse of Money Values"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/A_Short_View_of_Russia.htm",
+      "title": "A Short View of Russia"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/Liberalism_and_Labour.htm",
+      "title": "Liberalism and Labour"
+    },
+    {
+      "url": "https://www.economicsnetwork.ac.uk/archive/keynes_persuasion/After_the_Suspension_of_Gold.htm",
+      "title": "After the Suspension of Gold"
+    },
+    {
+      "url": "https://tsd.naomiklein.org/files/resources/pdfs/keynes-roosevelt-1933.pdf",
+      "title": "An Open Letter to President Roosevelt",
+      "pages": [
+        [
+          1,
+          6
+        ]
+      ]
+    },
+    {
+      "url": "https://www.gutenberg.org/files/65278/65278-h/65278-h.htm",
+      "title": "A Tract on Monetary Reform",
+      "chapters": [
+        "I",
+        "II",
+        "IV"
+      ]
+    },
+    {
+      "url": "https://www.gutenberg.org/files/15776/15776-h/15776-h.htm",
+      "title": "The Economic Consequences of the Peace",
+      "chapters": [
+        "I",
+        "VI",
+        "VII"
+      ]
+    }
+  ],
+  "socrates": [
+    {
+      "url": "https://classics.mit.edu/Plato/meno.html",
+      "title": "Meno",
+      "limit": 23,
+      "edition": "classic",
+      "authors": "Plato, dialogue portraying Socrates (tr. Benjamin Jowett)",
+      "recorded": true
+    },
+    {
+      "url": "https://classics.mit.edu/Plato/euthyfro.html",
+      "title": "Euthyphro",
+      "limit": 23,
+      "edition": "classic",
+      "authors": "Plato, dialogue portraying Socrates (tr. Benjamin Jowett)",
+      "recorded": true
+    },
+    {
+      "url": "https://classics.mit.edu/Plato/laches.html",
+      "title": "Laches",
+      "limit": 23,
+      "edition": "classic",
+      "authors": "Plato, dialogue portraying Socrates (tr. Benjamin Jowett)",
+      "recorded": true
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/1177/pg1177-images.html",
+      "title": "Memorabilia I",
+      "start": "^BOOK I$",
+      "stop": "^BOOK II$",
+      "recorded": true,
+      "authors": "Xenophon, account of Socrates (tr. H. G. Dakyns)",
+      "edition": "classic",
+      "limit": 20
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/1171/pg1171-images.html",
+      "title": "Apology of Socrates",
+      "start": "^THE APOLOGY OF SOCRATES",
+      "stop": "^Footnotes",
+      "recorded": true,
+      "authors": "Xenophon, account of Socrates (tr. H. G. Dakyns)",
+      "edition": "classic",
+      "limit": 20
+    }
+  ],
+  "plato": [
+    {
+      "url": "https://classics.mit.edu/Plato/symposium.html",
+      "title": "Symposium",
+      "limit": 24,
+      "edition": "classic"
+    },
+    {
+      "url": "https://classics.mit.edu/Plato/phaedo.html",
+      "title": "Phaedo",
+      "limit": 24,
+      "edition": "classic"
+    },
+    {
+      "url": "https://classics.mit.edu/Plato/gorgias.html",
+      "title": "Gorgias",
+      "limit": 24,
+      "edition": "classic"
+    },
+    {
+      "url": "https://classics.mit.edu/Plato/republic.6.v.html",
+      "title": "Republic, Book V",
+      "limit": 24,
+      "edition": "classic"
+    }
+  ],
+  "aristotle": [
+    {
+      "url": "https://classics.mit.edu/Aristotle/nicomachaen.1.i.html",
+      "title": "Nicomachean Ethics I",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://classics.mit.edu/Aristotle/nicomachaen.2.ii.html",
+      "title": "Nicomachean Ethics II",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://classics.mit.edu/Aristotle/nicomachaen.8.viii.html",
+      "title": "Nicomachean Ethics VIII",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://classics.mit.edu/Aristotle/politics.1.one.html",
+      "title": "Politics I",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://classics.mit.edu/Aristotle/poetics.1.1.html",
+      "title": "Poetics",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://classics.mit.edu/Aristotle/rhetoric.1.i.html",
+      "title": "Rhetoric I",
+      "limit": 16,
+      "edition": "classic"
+    }
+  ],
+  "confucius": [
+    {
+      "url": "https://www.gutenberg.org/cache/epub/3330/pg3330-images.html",
+      "title": "Analects",
+      "limit": 88,
+      "edition": "classic",
+      "authors": "Sayings attributed to Confucius and his disciples, translated by James Legge",
+      "recorded": true,
+      "start": "^CONFUCIAN ANALECTS",
+      "include": [
+        "reciprocity",
+        "do to others",
+        "sense of shame",
+        "punishment",
+        "filial piety"
+      ]
+    }
+  ],
+  "newton": [
+    {
+      "url": "https://www.gutenberg.org/cache/epub/33504/pg33504-images.html",
+      "title": "Opticks",
+      "limit": 88,
+      "edition": "classic",
+      "start": "^THE FIRST BOOK OF OPTICK",
+      "include": [
+        "angle of reflexion",
+        "angle of incidence is equal",
+        "law of reflexion"
+      ]
+    },
+    {
+      "url": "https://www.marxists.org/reference/subject/philosophy/works/en/newton.htm",
+      "title": "Principia — Definitions, Laws and Scholium",
+      "edition": "classic",
+      "start": "^Definitions$",
+      "limit": 56
+    },
+    {
+      "url": "https://www.newtonproject.ox.ac.uk/view/texts/normalized/NATP00105",
+      "title": "The Lawes of Motion",
+      "edition": "classic",
+      "start": "^The Lawes of Motion How",
+      "limit": 16
+    }
+  ],
+  "hegel": [
+    {
+      "url": "https://www.marxists.org/reference/archive/hegel/works/hi/introduction.htm",
+      "title": "Lectures on the Philosophy of History — Introduction",
+      "limit": 16,
+      "edition": "classic",
+      "include": [
+        "governs the world",
+        "consciousness of freedom"
+      ]
+    },
+    {
+      "url": "https://www.marxists.org/reference/archive/hegel/works/hp/hpintro.htm",
+      "title": "Lectures on the History of Philosophy — Address",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/reference/archive/hegel/works/pr/prfamily.htm",
+      "title": "Philosophy of Right — Family",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/reference/archive/hegel/works/pr/prstate.htm",
+      "title": "Philosophy of Right — State",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/reference/archive/hegel/works/ph/phba.htm",
+      "title": "Phenomenology of Spirit — Lordship and Bondage",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/reference/archive/hegel/works/ph/phaa.htm",
+      "title": "Phenomenology of Spirit — Sense-Certainty",
+      "limit": 16,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/reference/archive/hegel/works/hl/hlintro.htm",
+      "title": "Science of Logic — Introduction",
+      "limit": 16,
+      "edition": "classic"
+    }
+  ],
+  "marx": [
+    {
+      "url": "https://www.marxists.org/archive/marx/works/1845/theses/theses.htm",
+      "title": "Theses on Feuerbach",
+      "limit": 18,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch01.htm",
+      "title": "Manifesto of the Communist Party I",
+      "limit": 18,
+      "edition": "classic",
+      "authors": "Karl Marx and Friedrich Engels"
+    },
+    {
+      "url": "https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch02.htm",
+      "title": "Manifesto of the Communist Party II",
+      "limit": 18,
+      "edition": "classic",
+      "authors": "Karl Marx and Friedrich Engels"
+    },
+    {
+      "url": "https://www.marxists.org/archive/marx/works/1847/wage-labour/ch02.htm",
+      "title": "Wage Labour and Capital II",
+      "limit": 18,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/archive/marx/works/1847/wage-labour/ch05.htm",
+      "title": "Wage Labour and Capital V",
+      "limit": 18,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/archive/marx/works/1867-c1/ch01.htm",
+      "title": "Capital I — Commodities",
+      "limit": 18,
+      "edition": "classic"
+    },
+    {
+      "url": "https://www.marxists.org/archive/marx/works/1867-c1/ch10.htm",
+      "title": "Capital I — The Working Day",
+      "limit": 18,
+      "edition": "classic"
+    }
+  ],
+  "nietzsche": [
+    {
+      "url": "https://www.gutenberg.org/cache/epub/1998/pg1998-images.html",
+      "title": "Thus Spake Zarathustra",
+      "limit": 34,
+      "edition": "classic",
+      "start": "^ZARATHUSTRA.S PROLOGUE",
+      "stop": "^APPENDIX|^NOTES ON",
+      "include": [
+        "superman",
+        "eternal return",
+        "eternal recurrence",
+        "will to power",
+        "last man"
+      ]
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/4363/pg4363-images.html",
+      "title": "Beyond Good and Evil",
+      "limit": 34,
+      "edition": "classic",
+      "start": "^PREFACE",
+      "include": [
+        "will to power",
+        "transvaluation",
+        "master-morality",
+        "slave-morality",
+        "free spirit"
+      ]
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/52319/pg52319-images.html",
+      "title": "On the Genealogy of Morals",
+      "limit": 34,
+      "edition": "classic",
+      "start": "^PREFACE",
+      "stop": "^PEOPLES AND COUNTRIES",
+      "include": [
+        "resentment",
+        "transvaluation",
+        "value of these values",
+        "value of moral values",
+        "slave morality",
+        "bad conscience"
+      ]
+    }
+  ],
+  "turing": [
+    {
+      "url": "https://courses.csail.mit.edu/6.803/pdf/turing.pdf",
+      "title": "Computing Machinery and Intelligence",
+      "limit": 56,
+      "edition": "classic",
+      "pages": [
+        [
+          1,
+          25
+        ]
+      ]
+    },
+    {
+      "url": "https://www.cs.virginia.edu/~robins/Turing_Paper_1936.pdf",
+      "title": "On Computable Numbers",
+      "limit": 30,
+      "edition": "classic",
+      "pages": [
+        [
+          1,
+          10
+        ],
+        [
+          13,
+          15
+        ]
+      ]
+    },
+    {
+      "url": "https://people.csail.mit.edu/brooks/idocs/IntelligentMachinery.pdf",
+      "title": "Intelligent Machinery",
+      "edition": "classic",
+      "ocr": "single",
+      "pages": [
+        [
+          2,
+          11
+        ],
+        [
+          13,
+          20
+        ]
+      ],
+      "limit": 32
+    }
+  ],
+  "kant": [
+    {
+      "url": "https://www.gutenberg.org/cache/epub/5682/pg5682-images.html",
+      "title": "Fundamental Principles of the Metaphysic of Morals",
+      "limit": 46,
+      "edition": "classic",
+      "start": "^PREFACE"
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/50922/pg50922-images.html",
+      "title": "Perpetual Peace",
+      "limit": 24,
+      "edition": "classic",
+      "start": "^TRANSLATION"
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/4280/pg4280-images.html",
+      "title": "Critique of Pure Reason",
+      "limit": 36,
+      "edition": "classic",
+      "start": "^PREFACE TO THE FIRST EDITION"
+    }
+  ]
+}

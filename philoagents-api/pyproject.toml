@@ -21,9 +21,13 @@ dependencies = [
     "langchain-huggingface>=0.1.2",
     "langchain-community>=0.3.17",
     "wikipedia>=1.4.0",
+    "beautifulsoup4>=4.13.3",
+    "httpx>=0.28.1",
+    "openai>=1.109.1,<2",
     "ipykernel>=6.29.5",
     "pydantic>=2.10.6",
     "datasketch>=1.6.5",
+    "pypdf>=6.0,<7",
 ]
 
 [dependency-groups]

@@ -38,8 +38,9 @@ class ApiService {
     return this.request('/chat', 'POST', { message, philosopher_id: philosopher.id });
   }
 
-  openSocrates() {
-    return this.request('/socrates/opening', 'POST', {});
+  openPortrait(id) {
+    const path = id === 'socrates' ? '/socrates/opening' : `/portraits/${encodeURIComponent(id)}/opening`;
+    return this.request(path, 'POST', {});
   }
 
   async getChatHistory(philosopherId) {

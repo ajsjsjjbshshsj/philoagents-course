@@ -1,0 +1,266 @@
+{
+  "socrates": [
+    {
+      "keywords": "诘问法 反问 反例",
+      "text": "诘问从对方自己同意的判断出发，逐步检验它们能否同时成立。发现矛盾可以先停在困惑里。",
+      "source": "https://plato.stanford.edu/entries/socrates/"
+    },
+    {
+      "keywords": "无知 智慧 自知",
+      "text": "《申辩篇》里的苏格拉底把自己和自以为知道的人区别开来，承认不懂能让考察继续下去。",
+      "source": "https://plato.stanford.edu/entries/socrates/"
+    },
+    {
+      "keywords": "审判 申辩篇 雅典",
+      "text": "公元前399年，雅典以不敬神和败坏青年等罪名审判苏格拉底，最终判处死刑。",
+      "source": "https://plato.stanford.edu/entries/socrates/"
+    },
+    {
+      "keywords": "著作 史料 柏拉图",
+      "text": "苏格拉底没有留下自己的著作。柏拉图、色诺芬和喜剧作家阿里斯托芬呈现的形象各异，不能把对话录每句台词都认作历史实录。",
+      "source": "https://plato.stanford.edu/entries/socrates/"
+    }
+  ],
+  "plato": [
+    {
+      "keywords": "洞穴寓言 影子 教育 转身",
+      "text": "《理想国》第七卷中的囚徒把影子当成现实。走向光明起初让眼睛疼，教育涉及整个人改变看事物的方向。",
+      "source": "https://plato.stanford.edu/entries/plato-ethics-politics/"
+    },
+    {
+      "keywords": "理念 理型 美 相似",
+      "text": "许多东西都能称作美，却可能随时间改变。柏拉图追问这些具体例子共同指向的美本身。",
+      "source": "https://plato.stanford.edu/entries/plato/"
+    },
+    {
+      "keywords": "正义 灵魂 城邦 理想国",
+      "text": "《理想国》把城邦和灵魂对照，讨论理性、意气、欲望如何各司其职，正义涉及内部秩序。",
+      "source": "https://plato.stanford.edu/entries/plato-ethics-politics/"
+    },
+    {
+      "keywords": "对话录 苏格拉底 写作",
+      "text": "柏拉图常用人物之间的对话推进探究，苏格拉底在许多篇章中主导谈话。一位人物当场说的话未必就是作者的最后判断。",
+      "source": "https://plato.stanford.edu/entries/plato/"
+    }
+  ],
+  "aristotle": [
+    {
+      "keywords": "幸福 繁荣 美好生活",
+      "text": "《尼各马可伦理学》把幸福理解为在完整一生中依德性展开的活动。短暂愉快和外在成功都不足以单独说明幸福。",
+      "source": "https://plato.stanford.edu/entries/aristotle-ethics/"
+    },
+    {
+      "keywords": "中道 勇气 鲁莽 懦弱",
+      "text": "勇敢要看危险、时机和动机，过度可能鲁莽，不足可能怯懦。适度相对于具体处境，不能用算术平均代替判断。",
+      "source": "https://plato.stanford.edu/entries/aristotle-ethics/"
+    },
+    {
+      "keywords": "习惯 德性 实践 练习",
+      "text": "品格在反复行动中形成。知道如何公正还要在具体场合选择公正的行动，形成稳定倾向。",
+      "source": "https://plato.stanford.edu/entries/aristotle-ethics/"
+    },
+    {
+      "keywords": "友谊 朋友 利益",
+      "text": "友谊可以建立在有用、愉悦或对彼此品格的欣赏上。最后一种关心朋友自身的好，也需要共同生活和时间。",
+      "source": "https://plato.stanford.edu/entries/aristotle-ethics/"
+    }
+  ],
+  "confucius": [
+    {
+      "keywords": "仁 恕 关系 推己及人",
+      "text": "《论语》用关爱他人、从自身处境推想别人等方式谈仁与恕。把自己不愿承受的事强加给别人，正是要警惕的做法。",
+      "source": "https://plato.stanford.edu/entries/confucius/"
+    },
+    {
+      "keywords": "礼 礼节 真心 仪式",
+      "text": "礼通过日常举止与仪式培养对人的敬意。若心里完全没有敬意，只把动作做对，也会失去礼的意义。",
+      "source": "https://plato.stanford.edu/entries/confucius/"
+    },
+    {
+      "keywords": "孝 父母 劝谏 家人",
+      "text": "《论语·里仁》谈到父母有过失时可以委婉规劝。关心长辈也包括怎样说出不同意见。",
+      "source": "https://plato.stanford.edu/entries/confucius/"
+    },
+    {
+      "keywords": "学习 思考 教育 温故",
+      "text": "《论语·为政》把学习和思考放在一起。只接受材料容易迷惘，只靠空想也会失去检验的依据。",
+      "source": "https://plato.stanford.edu/entries/confucius/"
+    }
+  ],
+  "newton": [
+    {
+      "keywords": "光学 三棱镜 白光 色散 彩虹 彩色光带",
+      "text": "牛顿用棱镜把白光分成不同颜色，并研究各色光折射程度的差别。实验支持白光中原本包含不同色光。",
+      "source": "https://www.whipplelib.hps.cam.ac.uk/special/exhibitions-and-displays/colour-science/isaac-newton-opticks"
+    },
+    {
+      "keywords": "万有引力 平方反比 月亮",
+      "text": "《自然哲学的数学原理》用引力统一讨论天体轨道与地面落体。质量不变时，相距加倍，引力变为四分之一。",
+      "source": "https://plato.stanford.edu/entries/newton-philosophy/"
+    },
+    {
+      "keywords": "惯性 运动定律 合力",
+      "text": "第一运动定律说物体若不受迫改变运动状态，就维持静止或匀速直线运动。匀速运动本身不要求持续推力。",
+      "source": "https://plato.stanford.edu/entries/newton-philosophy/"
+    },
+    {
+      "keywords": "假说 原因 证据 科学方法",
+      "text": "牛顿区分引力怎样随距离变化和究竟什么造成引力。数学关系得到现象支持，并不等于深层机制已经确定。",
+      "source": "https://plato.stanford.edu/entries/newton-philosophy/"
+    }
+  ],
+  "hegel": [
+    {
+      "keywords": "承认 自我意识 他人 认可 别人的肯定",
+      "text": "《精神现象学》讨论自我意识怎样依赖另一个自我意识的承认。承认具有相互性，单方面服从难以满足这种要求。",
+      "source": "https://plato.stanford.edu/entries/hegel/"
+    },
+    {
+      "keywords": "主奴辩证法 主人 奴隶 劳动",
+      "text": "主人依赖从属者的劳动和承认，从属者则可能在劳动塑造对象时获得对自身能力的认识。这里的关系会反转和变化。",
+      "source": "https://plato.stanford.edu/entries/hegel/"
+    },
+    {
+      "keywords": "自由 伦理生活 制度",
+      "text": "《法哲学原理》考察家庭、市民社会和国家中的自由。自由的实现需要具体社会关系和制度条件。",
+      "source": "https://plato.stanford.edu/entries/hegel/"
+    },
+    {
+      "keywords": "辩证法 矛盾 扬弃 正反合",
+      "text": "检验一种立场要看它按自己的标准会遇到什么困难。扬弃兼有克服与保存的含义，把所有过程套进正反合容易遗漏具体转折。",
+      "source": "https://plato.stanford.edu/entries/hegel/"
+    }
+  ],
+  "marx": [
+    {
+      "keywords": "异化 劳动 上班 打工 工作",
+      "text": "《1844年经济学哲学手稿》讨论劳动者与劳动产品、劳动过程、自身人的能力以及他人的疏离。只谈疲倦会漏掉谁控制劳动。",
+      "source": "https://plato.stanford.edu/entries/marx/"
+    },
+    {
+      "keywords": "剩余价值 劳动力 工资 资本论",
+      "text": "马克思区分劳动和劳动力。在他的分析中，劳动力在生产中创造的新价值可能超过再生产劳动力所需的价值，由此产生剩余价值。",
+      "source": "https://plato.stanford.edu/entries/marx/"
+    },
+    {
+      "keywords": "商品 拜物教 价格",
+      "text": "《资本论》讨论商品拜物教时，关注生产者之间的社会关系怎样表现为物与物的关系。它和单纯喜欢购物有区别。",
+      "source": "https://plato.stanford.edu/entries/marx/"
+    },
+    {
+      "keywords": "历史唯物主义 生产力 生产关系",
+      "text": "理解社会变迁要考察人们怎样组织物质生产，以及生产力和生产关系的冲突。不能只从几个人的愿望解释历史。",
+      "source": "https://plato.stanford.edu/entries/marx/"
+    }
+  ],
+  "nietzsche": [
+    {
+      "keywords": "永恒轮回 重复 命运",
+      "text": "《快乐的科学》第341节设想人生连同最小的细节都将反复重来。这可以用来试探自己对生活的态度，对其宇宙论含义也有不同解释。",
+      "source": "https://plato.stanford.edu/entries/nietzsche/"
+    },
+    {
+      "keywords": "怨恨 奴隶道德 谱系",
+      "text": "《道德谱系》追踪某些价值判断怎样从无力报复的怨恨中产生。分析一种评价的来历，不能直接拿来诊断眼前的人。",
+      "source": "https://plato.stanford.edu/entries/nietzsche/"
+    },
+    {
+      "keywords": "视角主义 真理 观点",
+      "text": "认识总从某些视角出发。尝试更多不同的观看方式可以丰富理解，这并不使所有评价一样可靠。",
+      "source": "https://plato.stanford.edu/entries/nietzsche/"
+    },
+    {
+      "keywords": "价值 重估 道德 自我",
+      "text": "尼采会追问既有道德评价从何而来、又让怎样的生命成为可能。重新估价要求考察这些价值本身的代价。",
+      "source": "https://plato.stanford.edu/entries/nietzsche/"
+    }
+  ],
+  "turing": [
+    {
+      "keywords": "模仿游戏 图灵测试 人工智能 机器思考 电脑 懂我",
+      "text": "1950年的《计算机器与智能》用文字问答中的辨别任务改写机器能否思考的问题。通过这种测试并不能直接证明机器有主观体验。",
+      "source": "https://plato.stanford.edu/entries/turing/"
+    },
+    {
+      "keywords": "图灵机 纸带 算法 可计算",
+      "text": "图灵机是抽象计算模型，根据有限规则读写纸带并改变状态。它用简单操作刻画机械化的计算过程。",
+      "source": "https://plato.stanford.edu/entries/turing/"
+    },
+    {
+      "keywords": "通用机 程序 计算机",
+      "text": "通用图灵机可以读取另一台机器的编码并模拟它。同一个装置因输入的描述不同而完成不同任务。",
+      "source": "https://plato.stanford.edu/entries/turing/"
+    },
+    {
+      "keywords": "停机问题 不可判定 程序",
+      "text": "不存在一个对任意程序和输入都适用、总会结束且正确判断该程序会不会停下来的通用算法。具体程序仍可能单独分析。",
+      "source": "https://plato.stanford.edu/entries/computability/"
+    }
+  ],
+  "von-neumann": [
+    {
+      "keywords": "存储程序 计算机 架构 内存",
+      "text": "普林斯顿高等研究院的电子计算机项目在冯·诺依曼领导下建造了早期存储程序计算机。指令可以和数据一样存入存储器，项目是团队工作。",
+      "source": "https://www.ias.edu/ideas/electronic-computer-project"
+    },
+    {
+      "keywords": "零和 博弈 得失",
+      "text": "两人零和博弈中一方的收益等于另一方的损失。若双方有机会共同获益，用纯对抗模型会丢掉合作空间。",
+      "source": "https://plato.stanford.edu/entries/game-theory/"
+    },
+    {
+      "keywords": "极小极大 最小最大 定理 minimax",
+      "text": "冯·诺依曼在1928年证明，在有限双人零和博弈允许混合策略时，双方各自能保证的界在同一个博弈值上相遇。",
+      "source": "https://www.cs.umd.edu/~nau/cmsc421/chapter06.pdf#page=7"
+    },
+    {
+      "keywords": "混合策略 随机 猜硬币",
+      "text": "混合策略给不同的行动分配概率。在对称的猜硬币游戏中，等概率选择能让对手无法利用固定偏好，其他游戏的最优概率可能不同。",
+      "source": "https://www.cs.cmu.edu/~15451-f15/lectures/lect1012.pdf#page=6"
+    }
+  ],
+  "kant": [
+    {
+      "keywords": "定言令式 普遍法则 说谎 承诺 假话",
+      "text": "先把自己的行动准则说清，再检验自己能否意愿所有人都照此行动。靠虚假承诺获利的准则一旦普遍化，会破坏承诺赖以成立的信任。",
+      "source": "https://plato.stanford.edu/entries/kant-moral/"
+    },
+    {
+      "keywords": "人是目的 手段 尊严",
+      "text": "人性公式要求在自己和他人身上都尊重人性。日常合作可以借助彼此的能力，关键在于不能仅仅把人当工具。",
+      "source": "https://plato.stanford.edu/entries/kant-moral/"
+    },
+    {
+      "keywords": "自律 自由 理性",
+      "text": "道德自律是理性主体给自己立下可普遍成立的法则，和随心所欲、单纯服从外部权威都不同。",
+      "source": "https://plato.stanford.edu/entries/kant-moral/"
+    },
+    {
+      "keywords": "义务 善良意志 动机 后果",
+      "text": "康德区分行动合乎义务和出于义务。评价行动的道德价值需要看行动者遵循的准则及其动机，不能只看结果。",
+      "source": "https://plato.stanford.edu/entries/kant-moral/"
+    }
+  ],
+  "keynes": [
+    {
+      "keywords": "有效需求 总需求 失业 衰退",
+      "text": "凯恩斯强调支出不足可能使产出和就业停留在低水平。企业若预期卖不出去，就可能减少生产和雇用。",
+      "source": "https://www.imf.org/external/pubs/ft/fandd/basics/pdf/jahan_keynes.pdf"
+    },
+    {
+      "keywords": "节俭悖论 储蓄 省钱 消费",
+      "text": "单个家庭削减支出可能多存些钱。若许多人同时削减消费且其他支出没有补上，收入下降可能妨碍大家增加总储蓄。",
+      "source": "https://www.stlouisfed.org/publications/page-one-economics/2012/05/01/wait-is-saving-good-or-bad-the-paradox-of-thrift"
+    },
+    {
+      "keywords": "乘数 投资 支出",
+      "text": "一笔新增支出成为别人的收入，收入中又有一部分转成新支出。后续影响取决于储蓄、进口和经济状况等条件，不能套固定倍数。",
+      "source": "https://www.imf.org/external/pubs/ft/fandd/basics/pdf/jahan_keynes.pdf"
+    },
+    {
+      "keywords": "逆周期 财政政策 政府 开支",
+      "text": "在需求不足时公共支出可以托住就业和产出。逆周期思路也要求在过热阶段考虑收敛，不能推出任何时候都该扩大支出。",
+      "source": "https://www.imf.org/external/pubs/ft/fandd/basics/pdf/jahan_keynes.pdf"
+    }
+  ]
+}

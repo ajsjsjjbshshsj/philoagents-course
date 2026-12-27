@@ -2,6 +2,7 @@
 const messages = {
   zh: {
     play: "开始游戏",
+    play3d: "3D 版 · 哲学小镇",
     "philosopher.socrates": "苏格拉底",
     "philosopher.plato": "柏拉图",
     "philosopher.aristotle": "亚里士多德",
@@ -28,6 +29,7 @@ const messages = {
   },
   en: {
     play: "Let's Play!",
+    play3d: "3D Town",
     instructions: "Instructions",
     support: "Support PhiloAgents",
     language: "Language: English (Switch)",

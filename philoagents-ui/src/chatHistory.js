@@ -2,7 +2,7 @@
 import ApiService from './services/ApiService';
 import { offerInscription } from './classes/InscriptionCard';
 
-export function createHistoryPanel(scene) {
+export function createHistoryPanel(scene, portrait = null) {
     // 聊天记录按钮
     const button = document.createElement('button');
     button.textContent = '📜 聊天记录';
@@ -74,16 +74,36 @@ export function createHistoryPanel(scene) {
         gap: '10px'
     });
 
-    panel.append(title, close, picker, messages);
-    document.body.append(button, panel);
+    const header = document.createElement('div');
+    header.className = 'history-head';
+    header.append(title, close);
+    panel.append(header, picker, messages);
+    if (portrait) {
+        button.removeAttribute('style');
+        button.className = 'history-toggle';
+        button.textContent = '历史对白';
+        panel.removeAttribute('style');
+        panel.style.display = 'none';
+        panel.className = 'history-panel';
+        close.textContent = '×';
+        close.setAttribute('aria-label', '关闭历史记录');
+        picker.removeAttribute('style');
+        messages.removeAttribute('style');
+        messages.className = 'history-messages';
+        portrait.querySelector('header').insertBefore(button, portrait.querySelector('header button'));
+        portrait.append(panel);
+    } else {
+        document.body.append(button, panel);
+    }
 
     function addBubble(speaker, text, isPlayer, turn) {
-        const shareable = picker.value === 'socrates';
+        const shareable = !!portrait || picker.value === 'socrates';
+        const philosopher_id = picker.value;
         const bubble = document.createElement(shareable ? 'button' : 'div');
         if (shareable) {
             bubble.className = 'history-line';
             bubble.title = '点击对白刻入石板';
-            bubble.onclick = () => offerInscription(turn);
+            bubble.onclick = () => offerInscription({ ...turn, philosopher_id });
         }
 
         bubble.textContent = `${speaker}\n${text}`;
@@ -143,18 +163,19 @@ export function createHistoryPanel(scene) {
 
     picker.addEventListener('change', loadHistory);
 
-    close.addEventListener('click', () => {
-        panel.style.display = 'none';
-    });
+    const hide = () => { panel.style.display = 'none'; };
+    close.addEventListener('click', hide);
 
     // 防止 HTML 面板中的按键影响人物移动
     panel.addEventListener('keydown', event => {
         event.stopPropagation();
+        if (event.key === 'Escape') hide();
     });
 
     // 离开游戏场景时清理 HTML 元素
-    scene.events.once('shutdown', () => {
+    scene.events?.once('shutdown', () => {
         button.remove();
         panel.remove();
     });
+    return { hide, select(id) { if (portrait) picker.value = id; } };
 }

@@ -1,0 +1,254 @@
+"""Speaker-scoped retrieval from English source passages, encoded locally."""
+
+import re
+from collections import Counter
+from functools import lru_cache
+from pathlib import Path
+from threading import Lock
+
+import numpy as np
+from loguru import logger
+
+from philoagents.application.rag.siliconflow import hosted
+from philoagents.config import settings
+from philoagents.domain.cast import PORTRAITS
+from philoagents.infrastructure.mongo.database import get_database
+
+ROOT = Path(__file__).resolve().parents[4]
+CACHE = ROOT / ".knowledge-cache"
+MODEL = "BAAI/bge-m3"
+DIM = 1024
+COLLECTION = "portrait_english"
+_lock = Lock()
+_index = {}
+# Short acknowledgements and requests to repeat a line have no subject to look up.
+_SMALL_TALK = re.compile(
+    r"(?:你好[呀啊]?|早[上安]?好?|晚上好|谢谢[你啦]?|嗯+|好[的吧]?|哈哈+|再见|下次再聊[吧啊]?|"
+    r"我[也还]?不知道|[我你]?(?:刚才|刚刚|刚|上面|前面)?(?:那句[话]?|这句[话]?)?"
+    r"(?:没听懂|没听清|没看懂|说了?什么|什么意思|能再说一遍吗)|hi|hello|ok)[。！？?!~～. ]*",
+    re.I,
+)
+
+
+@lru_cache(maxsize=1)
+def encoder():
+    from sentence_transformers import SentenceTransformer
+
+    path = CACHE / "models/bge-m3"
+    return SentenceTransformer(
+        str(path) if path.is_dir() else MODEL,
+        local_files_only=True,
+        device=settings.RAG_DEVICE,
+    )
+
+
+def encode(texts, batch_size=8):
+    with _lock:
+        vectors = encoder().encode(
+            texts,
+            batch_size=batch_size,
+            show_progress_bar=False,
+            normalize_embeddings=True,
+        )
+    vectors = np.asarray(vectors, dtype=np.float32)
+    if vectors.shape != (len(texts), DIM) or not np.isfinite(vectors).all():
+        raise ValueError("Expected 1024-dimensional BGE-M3 vectors")
+    return vectors
+
+
+def read_index(db):
+    """Read one complete published snapshot per speaker. Ignore abandoned batches."""
+    result = {}
+    for manifest in db[COLLECTION + "_active"].find({"model": MODEL}):
+        speaker = manifest["_id"]
+        if speaker not in PORTRAITS:
+            continue
+        ids = manifest["ids"]
+        rows = list(
+            db[COLLECTION].find(
+                {
+                    "_id": {"$in": ids},
+                    "philosopher_id": speaker,
+                    "model": MODEL,
+                    "language": "en",
+                    "embedding": {"$size": DIM},
+                }
+            )
+        )
+        if not rows or len(rows) != len(ids):
+            logger.warning("Incomplete English index for {}", speaker)
+            continue
+        matrix = np.asarray([row.pop("embedding") for row in rows], dtype=np.float32)
+        if np.isfinite(matrix).all():
+            result[speaker] = rows, matrix
+    return result
+
+
+def load_index():
+    global _index
+    index = read_index(get_database())
+    if settings.EMBEDDING_PROVIDER == "siliconflow":
+        if not settings.SILICONFLOW_API_KEY.strip():
+            logger.warning("SiliconFlow key missing, retrieval disabled")
+    elif index:
+        try:
+            encoder()
+        except (ImportError, OSError, ValueError, RuntimeError):
+            logger.warning("Local BGE-M3 missing. Portrait retrieval disabled.")
+            index = {}
+    _index = index
+    logger.info("English index loaded for {} speakers", len(index))
+
+
+# Disambiguate names that also have everyday meanings. These are search terms
+# only: all evidence still comes from the indexed English text.
+_ALIASES = {
+    "socrates": {"德尔斐": "delphi", "神谕": "oracle", "诘问法": "elenchus"},
+    "plato": {"洞穴": "underground den", "理型": "forms", "哲人王": "philosopher king"},
+    "aristotle": {"中道": "mean", "实践智慧": "practical wisdom"},
+    "confucius": {
+        "论语": "analects",
+        "孝道": "filial piety",
+        "刑罚": "punishments",
+        "知耻": "sense of shame",
+    },
+    "newton": {
+        "反射角": "angle of reflexion",
+        "三棱镜": "prism",
+        "万有引力": "universal gravitation",
+    },
+    "hegel": {"主奴": "lordship", "承认": "recognition"},
+    "marx": {
+        "商品拜物教": "fetishism",
+        "剩余价值": "surplus value",
+        "异化": "alienation",
+    },
+    "nietzsche": {
+        "超人": "overman",
+        "苦行": "ascetic",
+        "虚无主义": "nihilism",
+        "永恒轮回": "eternal recurrence",
+        "权力意志": "will to power",
+        "爱命运": "amor fati",
+    },
+    "turing": {"模仿游戏": "imitation game", "图灵机": "turing machine"},
+    "von-neumann": {
+        "零和": "zero-sum",
+        "存储程序": "stored program",
+        "随机数": "random numbers",
+        "二进制": "binary",
+        "自动机": "automata",
+        "神经系统": "nervous system",
+        "自我复制": "self-reproduction",
+        "混合策略": "mixed strategy",
+    },
+    "kant": {
+        "绝对命令": "categorical imperative",
+        "假言命令": "hypothetical imperative",
+    },
+    "keynes": {
+        "节俭悖论": "paradox of thrift",
+        "有效需求": "effective demand",
+        "公共工程": "public works",
+        "流动性偏好": "liquidity preference",
+        "动物精神": "animal spirits",
+        "乘数": "multiplier",
+        "消费倾向": "propensity to consume",
+        "金本位": "gold standard",
+        "非自愿失业": "involuntary unemployment",
+    },
+}
+
+
+# Related concepts receive less weight than direct translations. Require both
+# sides of a comparison when expanding a broad everyday term.
+_RELATED = {
+    "nietzsche": [(r"爱(?:上|着)?(?:自己|我)?的?命运", "amor fati")],
+    "newton": [(r"(?=.*反射)(?=.*角)", "angle of reflexion")],
+    "keynes": [
+        (r"基建|修路|修桥|基础设施", "public works"),
+        (r"(?=.*(?:利率|利息))(?=.*投资)", "marginal efficiency of capital"),
+    ],
+    "von-neumann": [
+        (r"人脑|大脑|人的记忆|神经元", "nervous system"),
+    ],
+}
+
+
+def _select(rows, scores):
+    """Keep the best match. Break close ties with evidence from nearby passages."""
+    ranked = [i for i in np.argsort(-scores) if scores[i] >= settings.ENGLISH_MIN_SCORE]
+    if len(ranked) < 3:
+        return ranked
+
+    def section(i):
+        return rows[i].get("source"), rows[i]["section"]
+
+    first, second = ranked[:2]
+    near = [i for i in ranked[1:6] if scores[second] - scores[i] <= 0.015]
+    support = Counter(section(i) for i in near)
+    # A clear cluster in a different section can complement an isolated first hit.
+    for i in near:
+        if section(i) != section(first) and support[section(i)] >= 3:
+            return [first, i]
+    return [first, second]
+
+
+def search(speaker, query):
+    """Dense cross-language retrieval over this speaker only."""
+    query = query.strip()
+    if speaker not in _index or not query or _SMALL_TALK.fullmatch(query):
+        return []
+    rows, matrix = _index[speaker]
+    if settings.EMBEDDING_PROVIDER == "siliconflow":
+        vector = hosted.query(query[:512], MODEL, DIM)
+        if vector is None:
+            return []
+    else:
+        vector = encode([query[:512]])[0]
+    scores = matrix @ vector
+    terms = [
+        term for alias, term in _ALIASES.get(speaker, {}).items() if alias in query
+    ]
+    if terms:
+        match = re.compile(r"\b(?:" + "|".join(map(re.escape, terms)) + r")s?\b", re.I)
+        for i, row in enumerate(rows):
+            if match.search(row["text"]):
+                scores[i] += 0.12
+    for pattern, term in _RELATED.get(speaker, ()):
+        if re.search(pattern, query):
+            for i, row in enumerate(rows):
+                if term in row["text"].casefold():
+                    scores[i] += 0.065
+    return [(rows[i], float(scores[i])) for i in _select(rows, scores)]
+
+
+def status():
+    ready = len(_index) == len(PORTRAITS)
+    if settings.EMBEDDING_PROVIDER == "siliconflow":
+        ready = ready and hosted.available()
+    return {
+        "provider": settings.EMBEDDING_PROVIDER,
+        "speakers": len(_index),
+        "retrieval": "ready" if ready else "degraded",
+    }
+
+
+def reference(row):
+    """Preserve attribution for translations, coauthored studies and reported lectures."""
+    labels = [row["title"]]
+    if row.get("authors"):
+        labels.append(row["authors"])
+    if row["section"] != row["title"]:
+        labels.append(row["section"])
+    if row.get("page"):
+        labels.append(f"PDF p. {row['page']}")
+    if row.get("ocr"):
+        labels.append("OCR, verify exact wording")
+    return " — ".join(labels)
+
+
+def context(speaker: str, query: str) -> str:
+    return "\n\n".join(
+        f"{reference(row)}\n{row['text']}" for row, _ in search(speaker, query)
+    )

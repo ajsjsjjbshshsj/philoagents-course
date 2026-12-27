@@ -1,0 +1,46 @@
+{
+  "socrates": [
+    "https://plato.stanford.edu/entries/socrates/",
+    "https://plato.stanford.edu/entries/plato-ethics-shorter/",
+    "https://classics.mit.edu/Plato/apology.html",
+    "https://classics.mit.edu/Plato/crito.html"
+  ],
+  "plato": [
+    "https://plato.stanford.edu/entries/plato-ethics-politics/",
+    "https://plato.stanford.edu/entries/plato/",
+    "https://classics.mit.edu/Plato/republic.8.vii.html"
+  ],
+  "aristotle": [
+    "https://plato.stanford.edu/entries/aristotle-ethics/"
+  ],
+  "confucius": [
+    "https://plato.stanford.edu/entries/confucius/"
+  ],
+  "newton": [
+    "https://plato.stanford.edu/entries/newton-philosophy/"
+  ],
+  "hegel": [
+    "https://plato.stanford.edu/entries/hegel/"
+  ],
+  "marx": [
+    "https://plato.stanford.edu/entries/marx/",
+    "https://www.marxists.org/archive/marx/works/1867-c1/ch24.htm",
+    "https://www.marxists.org/archive/marx/works/1844/manuscripts/labour.htm"
+  ],
+  "nietzsche": [
+    "https://plato.stanford.edu/entries/nietzsche/"
+  ],
+  "turing": [
+    "https://plato.stanford.edu/entries/turing/"
+  ],
+  "von-neumann": [
+    "https://plato.stanford.edu/entries/game-theory/",
+    "https://plato.stanford.edu/entries/turing-machine/"
+  ],
+  "kant": [
+    "https://plato.stanford.edu/entries/kant-moral/"
+  ],
+  "keynes": [
+    "https://www.stlouisfed.org/publications/page-one-economics/2012/05/01/wait-is-saving-good-or-bad-the-paradox-of-thrift"
+  ]
+}

@@ -12,6 +12,7 @@ from philoagents.application.conversation_service.workflow.graph import (
 )
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.config import settings
+from philoagents.domain.cast import GUESTS, PORTRAITS
 from philoagents.domain.emotion import DialogueStream
 from philoagents.infrastructure.chat_history import OPENING
 from philoagents.infrastructure.opik_utils import tracing_enabled
@@ -66,7 +67,7 @@ def _thread_config(thread_id: str) -> dict:
 
 async def _turn_input(graph, config, philosopher_id, messages):
     formatted = __format_messages(messages)
-    if philosopher_id == "socrates" and len(formatted) == 1 and isinstance(formatted[0], HumanMessage):
+    if philosopher_id in PORTRAITS and len(formatted) == 1 and isinstance(formatted[0], HumanMessage):
         previous = await graph.aget_state(config)
         if not previous.values.get("messages") and not previous.values.get("summary"):
             # The UI plays the stored opening without a generation. Seed the first real
@@ -74,8 +75,8 @@ async def _turn_input(graph, config, philosopher_id, messages):
             return {
                 "messages": [
                     AIMessage(
-                        content=OPENING,
-                        id="socrates-opening",
+                        content=OPENING if philosopher_id == "socrates" else GUESTS[philosopher_id].opening,
+                        id=f"{philosopher_id}-opening",
                         response_metadata={"emotion": "questioning"},
                     ),
                     *formatted,
@@ -121,6 +122,7 @@ async def get_response(
         output_state = await graph.ainvoke(
             input={
                 **await _turn_input(graph, config, philosopher_id, messages),
+                "philosopher_id": philosopher_id,
                 "philosopher_name": philosopher_name,
                 "philosopher_perspective": philosopher_perspective,
                 "philosopher_style": philosopher_style,
@@ -167,10 +169,11 @@ async def get_streaming_response(
         graph = await get_compiled_graph()
         config = _thread_config(_thread_id(player_id, philosopher_id, new_thread))
 
-        dialogue = DialogueStream() if philosopher_id == "socrates" else None
+        dialogue = DialogueStream() if philosopher_id in PORTRAITS else None
         async for mode, chunk in graph.astream(
             input={
                 **await _turn_input(graph, config, philosopher_id, messages),
+                "philosopher_id": philosopher_id,
                 "philosopher_name": philosopher_name,
                 "philosopher_perspective": philosopher_perspective,
                 "philosopher_style": philosopher_style,

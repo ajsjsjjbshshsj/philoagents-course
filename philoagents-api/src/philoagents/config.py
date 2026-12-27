@@ -1,3 +1,4 @@
+from typing import Literal
 from pathlib import Path
 
 from pydantic import Field
@@ -30,6 +31,11 @@ class Settings(BaseSettings):
     MONGO_STATE_WRITES_COLLECTION: str = "philosopher_state_writes"
     MONGO_LONG_TERM_MEMORY_COLLECTION: str = "philosopher_long_term_memory"
     MONGO_CHAT_HISTORY_COLLECTION: str = "chat_history"
+
+    # Production uses a persistent SQLite ledger outside the API image.
+    TRIAL_BUDGET_DB: str = ""
+    TRIAL_BUDGET_REQUIRED: bool = False
+    ANALYTICS_ENABLED: bool = False
 
     # --- HTTP surface configuration ---
     # Comma separated, and it must list the origin the UI is actually served from: compose
@@ -69,6 +75,11 @@ class Settings(BaseSettings):
     RAG_TOP_K: int = 3
     RAG_DEVICE: str = "cpu"
     RAG_CHUNK_SIZE: int = 256
+    EMBEDDING_PROVIDER: Literal["local", "siliconflow"] = "local"
+    SILICONFLOW_API_KEY: str = Field(default="", repr=False)
+    EMBEDDING_TIMEOUT_SECONDS: float = Field(default=1.5, gt=0, le=10)
+    EMBEDDING_COOLDOWN_SECONDS: float = Field(default=15, gt=0, le=300)
+    ENGLISH_MIN_SCORE: float = 0.45
 
     # --- Paths Configuration ---
     EVALUATION_DATASET_FILE_PATH: Path = Path("data/evaluation_dataset.json")

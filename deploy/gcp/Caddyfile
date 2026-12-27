@@ -1,0 +1,25 @@
+{$API_DOMAIN} {
+    @wrongOrigin {
+        path /ws/chat
+        not header Origin {$GAME_ORIGIN}
+    }
+    respond @wrongOrigin 403
+    @api path /health /events /session /socrates/opening /portraits/*/opening /chat /ws/chat /chat-history/* /reset-memory
+    handle @api {
+        request_body {
+            max_size 32KB
+        }
+        reverse_proxy api:8000 {
+            stream_close_delay 2m
+        }
+    }
+    handle {
+        root * /srv
+        encode zstd gzip
+        redir / /3d.html 302
+        header X-Content-Type-Options nosniff
+        header Referrer-Policy same-origin
+        header Cache-Control "no-cache"
+        file_server
+    }
+}

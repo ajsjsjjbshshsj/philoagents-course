@@ -1,3 +1,5 @@
+import { track } from '../services/trialEvents.js';
+import { portraitById } from '../three3d/philosophers.js';
 import { portraitURL } from './SocratesPortrait.js';
 
 const serif = '"Songti SC", "STSong", "SimSun", serif';
@@ -25,7 +27,8 @@ export function wrapText(text, measure, maxWidth, maxLines) {
 
 export async function drawCard(canvas, turn, hidePlayer) {
   const image = new Image();
-  image.src = portraitURL(turn.emotion);
+  const person = portraitById.get(turn.philosopher_id || 'socrates');
+  image.src = portraitURL(turn.emotion, person.id);
   await Promise.all([image.decode(), document.fonts.ready]);
   canvas.width = width;
   canvas.height = height;
@@ -75,7 +78,7 @@ export async function drawCard(canvas, turn, hidePlayer) {
   ctx.fillStyle = '#d2b07c';
   ctx.fillRect(84, 1294, 912, 2);
   ctx.font = '31px ' + serif;
-  ctx.fillText('苏格拉底    /    ΣΩΚΡΑΤΗΣ', 84, 1360);
+  ctx.fillText(`${person.zh}    /    ${person.name}`, 84, 1360);
   ctx.textAlign = 'right';
   ctx.font = '26px ' + serif;
   const index = turn.turn_index;
@@ -89,6 +92,8 @@ export function offerInscription(turn) {
   dialog.setAttribute('aria-label', '对话石板');
   dialog.innerHTML = [
     '<canvas hidden aria-label="石板预览"></canvas>',
+    '<img class="inscription-preview" hidden alt="对话石板预览">',
+    '<p class="inscription-tip" hidden>长按图片可保存至相册</p>',
     '<label hidden><input type="checkbox"> 隐藏我的原话</label>',
     '<p role="status" hidden></p>',
     '<div><button class="engrave">刻入石板</button>',
@@ -96,26 +101,58 @@ export function offerInscription(turn) {
     '<button class="cancel">返回</button></div>'
   ].join('');
   const canvas = dialog.querySelector('canvas');
+  const previewImg = dialog.querySelector('.inscription-preview');
+  const tip = dialog.querySelector('.inscription-tip');
   const toggle = dialog.querySelector('input');
   const make = dialog.querySelector('.engrave');
   const save = dialog.querySelector('a');
-  const status = dialog.querySelector('p');
+  save.download = `philoagents-${turn.philosopher_id || 'socrates'}.png`;
+  const status = dialog.querySelector('p[role="status"]');
   let url;
+  let file;
+  const share = document.createElement('button');
+  share.textContent = '分享图片';
+  share.hidden = true;
+  save.after(share);
+  save.onclick = () => track('save_click');
+  share.onclick = async () => {
+    if (!file) return;
+    track('share_click');
+    try {
+      await navigator.share({files: [file]});
+      track('share_resolved');
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        status.textContent = '暂时无法分享，请先保存图片。';
+        status.hidden = false;
+      }
+    }
+  };
   async function preview() {
     make.disabled = toggle.disabled = true;
-    save.hidden = true;
-    canvas.hidden = true;
+    share.hidden = save.hidden = true;
+    previewImg.hidden = true;
+    tip.hidden = true;
     status.hidden = true;
     try {
       await drawCard(canvas, turn, toggle.checked);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!dialog.open) return;
       if (!blob) throw new Error('PNG export failed');
+      if (!url) track('card');
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(blob);
+      previewImg.src = url;
       save.href = url;
-      canvas.hidden = save.hidden = false;
+      previewImg.hidden = save.hidden = false;
+      tip.hidden = !document.body.classList.contains('touch');
       make.hidden = true;
+      if (navigator.share && navigator.canShare && typeof File === 'function') {
+        try {
+          file = new File([blob], save.download, {type: 'image/png'});
+          share.hidden = !navigator.canShare({files: [file]});
+        } catch { share.hidden = true; }
+      }
       toggle.parentElement.hidden = !turn.user_message;
     } catch {
       status.textContent = '图片加载失败，请重试。';

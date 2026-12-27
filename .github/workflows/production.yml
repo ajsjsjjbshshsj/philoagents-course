@@ -1,0 +1,79 @@
+name: Publish approved game release
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_sha:
+        description: 'Enter the full 40-character main commit SHA to publish'
+        type: string
+        required: true
+      analytics:
+        description: 'Offer opt-in 3D trial statistics'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: philoagents-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require an explicitly selected main commit
+        env:
+          CONFIRM: ${{ inputs.confirm_sha }}
+        run: test "$GITHUB_REF" = refs/heads/main && test "$CONFIRM" = "$GITHUB_SHA"
+
+  build:
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+    with:
+      package: true
+      analytics: ${{ inputs.analytics }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trial-*
+          merge-multiple: true
+          path: package
+      - name: Prepare exact tested release
+        run: |
+          set -euo pipefail
+          rid="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker load -i package/api.tar.gz
+          docker tag philoagents-api:ci "philoagents-api:$rid"
+          docker save "philoagents-api:$rid" | gzip -1 > package/api.tar.gz
+          cp deploy/gcp/{Caddyfile,compose.yaml,release.py} package/
+          cd package
+          sha256sum api.tar.gz site.tar.gz Caddyfile compose.yaml release.py > SHA256SUMS
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Publish using short-lived OS Login and a pinned host key
+        env:
+          VM_IP: ${{ vars.GCP_VM_IP }}
+          VM_USER: ${{ vars.GCP_OS_USER }}
+          HOST_KEY: ${{ vars.GCP_HOST_KEY }}
+          GAME_DOMAIN: ${{ vars.GAME_DOMAIN }}
+          ENABLED: ${{ inputs.analytics }}
+        run: bash deploy/gcp/publish.sh

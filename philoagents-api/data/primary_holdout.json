@@ -1,0 +1,42 @@
+[
+  {
+    "speaker": "keynes",
+    "query": "我把工资全存了，街坊也这样做，店里的生意会怎么样？",
+    "terms": "saving|spending|thrift|consumption"
+  },
+  {
+    "speaker": "keynes",
+    "query": "要是每年东西越来越贵，靠固定年金过日子的人怎么办？",
+    "terms": "fixed|purchasing power|annuit|inflation"
+  },
+  {
+    "speaker": "keynes",
+    "query": "技术越进步，为什么反而有人会暂时没工作？",
+    "terms": "technological unemployment|labour.saving|unemployment|displacement"
+  },
+  {
+    "speaker": "keynes",
+    "query": "经济不景气的时候，政府借钱盖房子会挤掉私人的生意吗？",
+    "terms": "private|industry|public works|houses|build"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "一部机器能把自己的说明书交给它造出来的下一部机器吗？",
+    "terms": "instruct|reproduc|automat|description"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "每个零件都有可能坏掉，为什么多装几组会有用？",
+    "terms": "error|redund|reliab|failure|majority"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "机器里只用两种状态也能做算术吗？",
+    "terms": "two states|binary|arithmetic|two digits"
+  },
+  {
+    "speaker": "von-neumann",
+    "query": "数学一旦脱离现实，长久下去会出什么问题？",
+    "terms": "empiric|mathematics|experience|abstrac"
+  }
+]

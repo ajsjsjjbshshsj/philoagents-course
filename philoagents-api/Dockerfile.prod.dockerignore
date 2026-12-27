@@ -1,0 +1,11 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+src/*
+!src/philoagents/
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/.knowledge-cache/

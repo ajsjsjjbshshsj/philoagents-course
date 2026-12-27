@@ -1,3 +1,4 @@
+import { track } from '../services/trialEvents.js';
 import { createHistoryPanel } from '../chatHistory';
 import ApiService from '../services/ApiService';
 import WebSocketApiService from '../services/WebSocketApiService';
@@ -5,7 +6,10 @@ import SocratesPortrait from './SocratesPortrait';
 import { showOpening } from '../socratesOpening';
 import { offerInscription } from './InscriptionCard';
 class DialogueManager {
-  constructor(scene) {
+  constructor(scene, { onClose, onEmotion, inlineHistory = false } = {}) {
+    this.onClose = onClose;
+    this.onEmotion = onEmotion;
+    this.inlineHistory = inlineHistory;
     // Core properties
     this.scene = scene;
     this.dialogueBox = null;
@@ -33,9 +37,9 @@ class DialogueManager {
     this.dialogueBox = dialogueBox;
     if(!this.hasSetupListeners)
     {
-      this.setupKeyboardListeners();
+      if (this.scene.input?.keyboard) this.setupKeyboardListeners();
       this.createChineseInput();
-      createHistoryPanel(this.scene);
+      this.history = createHistoryPanel(this.scene, this.inlineHistory ? this.portrait.root : null);
       this.hasSetupListeners = true;
     }
 
@@ -47,7 +51,10 @@ class DialogueManager {
 
     input.id = 'philo-chat-input';
     input.type = 'text';
-    input.placeholder = '请输入中文，按回车发送';
+    input.enterKeyHint = 'send';
+    input.placeholder = document.body.classList.contains('touch')
+      ? '输入中文与哲学家交谈'
+      : '请输入中文，按回车发送';
     input.maxLength = 1000;
     input.autocomplete = 'off';
 
@@ -73,10 +80,19 @@ class DialogueManager {
 
     document.body.appendChild(input);
     this.chatInput = input;
-    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription);
 
     let composing = false;
     let lastCompositionEnd = 0;
+
+    const sendCurrent = async () => {
+      if (composing || Date.now() - lastCompositionEnd < 100) return;
+      if (!this.isTyping || this.isStreaming) return;
+      const message = input.value.trim();
+      if (!message) return;
+      await this.submitMessage(message);
+    };
+
+    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription, this.onEmotion, sendCurrent);
 
     input.addEventListener('compositionstart', () => {
       composing = true;
@@ -104,20 +120,12 @@ class DialogueManager {
 
       if (event.key === 'Enter') {
         event.preventDefault();
-
-        // 防止拼音选词时的回车被当作发送
-        if (Date.now() - lastCompositionEnd < 100) return;
-        if (!this.isTyping || this.isStreaming) return;
-
-        const message = input.value.trim();
-        if (!message) return;
-
-        await this.submitMessage(message);
+        await sendCurrent();
       }
     });
 
     // 离开游戏场景时清理输入框
-    this.scene.events.once('shutdown', () => {
+    this.scene.events?.once('shutdown', () => {
       this.closeDialogue();
       this.portrait.destroy();
       input.remove();
@@ -139,6 +147,7 @@ class DialogueManager {
     if (!this.isTyping || this.isStreaming || !message.trim()) return;
     this.currentMessage = message;
     this.isTyping = false;
+    this.portrait.setInputVisible(false);
     this.chatInput.style.display = 'none';
     this.chatInput.blur();
     await this.handleEnterKey();
@@ -146,7 +155,7 @@ class DialogueManager {
 
   async handleEnterKey() {
     if (this.currentMessage.trim() !== '') {
-      this.dialogueBox.show('...', true);
+      this.dialogueBox?.show('...', true);
       this.stopCursorBlink();
       
       if (this.activePhilosopher.defaultMessage) {
@@ -178,14 +187,19 @@ class DialogueManager {
     this.streamingText = '';
     const show = text => {
       if (id !== this.dialogueId) return;
-      if (npc.id === 'socrates') this.portrait.display(message, text);
+      if (this.usesPortrait(npc)) this.portrait.display(message, text);
       else this.dialogueBox.show(text, true);
     };
     show('…');
+    const sentAt = performance.now();
+    let firstMs;
     try {
       let result;
       try {
         result = await WebSocketApiService.sendMessage(npc, message, chunk => {
+          if (firstMs === undefined && chunk) {
+            firstMs = Math.min(120000, Math.round(performance.now() - sentAt));
+          }
           this.streamingText += chunk;
           show(this.streamingText);
         });
@@ -195,10 +209,12 @@ class DialogueManager {
         result = await ApiService.sendMessage(npc, message);
       }
       if (id !== this.dialogueId) return;
+      if (result.response?.trim()) track('reply', npc.id, firstMs);
       show(result.response);
-      if (npc.id === 'socrates') this.portrait.complete(message, result);
+      if (this.usesPortrait(npc)) this.portrait.complete(message, result);
     } catch (error) {
       if (id === this.dialogueId) {
+        track('failure', npc.id);
         console.error(error);
         show('连接中断，请稍后重试。');
       }
@@ -206,7 +222,7 @@ class DialogueManager {
       if (id === this.dialogueId) {
         this.currentMessage = '';
         this.isStreaming = false;
-        if (npc.id === 'socrates') this.enableInput();
+        if (this.usesPortrait(npc)) this.enableInput();
       }
     }
   }
@@ -215,7 +231,11 @@ class DialogueManager {
     this.isTyping = true;
     this.chatInput.value = '';
     this.chatInput.style.display = 'block';
-    this.chatInput.focus();
+    this.portrait.setInputVisible(true);
+    // 手机端不自动弹软键盘，避免遮挡开场对白与快捷选项
+    if (!document.body.classList.contains('touch')) {
+      this.chatInput.focus();
+    }
   }
 
   // === UI Management ===
@@ -261,19 +281,25 @@ class DialogueManager {
 
   // === Dialogue Flow Control ===
 
+  usesPortrait(npc) {
+    return npc?.id === 'socrates' || npc?.portrait === true;
+  }
+
   async startDialogue(philosopher) {
     this.dialogueId++;
 
     this.activePhilosopher = philosopher;
-    if (philosopher.id === 'socrates') {
+    if (this.usesPortrait(philosopher)) {
       this.scene.player?.body?.setVelocity(0);
-      this.dialogueBox.show('', true);
+      this.dialogueBox?.show('', true);
       this.isTyping = false;
-      this.portrait.open(this.chatInput);
+      this.portrait.open(this.chatInput, philosopher.id);
+      this.history.select(philosopher.id);
       const id = this.dialogueId;
       try {
-        const turn = await ApiService.openSocrates();
+        const turn = await ApiService.openPortrait(philosopher.id);
         if (id !== this.dialogueId) return;
+        track('opened', philosopher.id);
         showOpening(this.portrait, turn, message => this.submitMessage(message));
         this.enableInput();
       } catch (error) {
@@ -298,7 +324,7 @@ class DialogueManager {
       this.chatInput.blur();
     }
 
-    this.dialogueBox.hide();
+    this.dialogueBox?.hide();
     this.isTyping = false;
     this.currentMessage = '';
     this.isStreaming = false;
@@ -307,14 +333,16 @@ class DialogueManager {
     this.dialogueId++;
     this.portrait.close();
     WebSocketApiService.disconnect();
+    if (this.inlineHistory) this.history.hide();
+    this.onClose?.();
   }
 
   isInDialogue() {
-    return this.dialogueBox && this.dialogueBox.isVisible();
+    return this.dialogueBox ? this.dialogueBox.isVisible() : !this.portrait.root.hidden;
   }
 
   continueDialogue() {
-    if (!this.dialogueBox.isVisible() || this.activePhilosopher?.id === 'socrates') return;
+    if (!this.dialogueBox?.isVisible() || this.usesPortrait(this.activePhilosopher)) return;
     
     if (this.isStreaming) {
       this.skipStreaming();

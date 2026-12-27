@@ -10,7 +10,7 @@ RUN uv export --frozen --no-dev --no-emit-project --prune langchain-huggingface 
 FROM python:3.11-slim
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 \
-    OPIK_TRACK_DISABLE=true OPIK_DISABLED=true EMBEDDING_PROVIDER=siliconflow
+    TRIAL_BUDGET_REQUIRED=true OPIK_TRACK_DISABLE=true OPIK_DISABLED=true EMBEDDING_PROVIDER=siliconflow
 WORKDIR /app
 COPY --from=deps /opt/venv /opt/venv
 COPY src/philoagents/ philoagents/

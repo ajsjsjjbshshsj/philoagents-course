@@ -7,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from opik.integrations.langchain import OpikTracer
 from pydantic import BaseModel, Field, ValidationError
 
+from . import analytics
+from .trial_budget import check_storage
 from .chat_history import ensure_indexes, get_turns, open_portrait, open_socrates, save_turn
 from .opik_utils import configure, tracing_enabled
 from .rate_limit import allow
@@ -54,7 +56,15 @@ async def lifespan(app: FastAPI):
             "SESSION_SECRET is empty - every endpoint accepts unauthenticated calls and "
             "the per-player rate limit can be dodged by sending a fresh player_id."
         )
+    await asyncio.to_thread(check_storage)
     await asyncio.to_thread(ensure_indexes)
+    app.state.analytics_ready = False
+    if settings.ANALYTICS_ENABLED:
+        try:
+            await asyncio.to_thread(analytics.prepare)
+            app.state.analytics_ready = True
+        except Exception:
+            logger.warning("Analytics unavailable, collection disabled")
     await asyncio.to_thread(load_index)
     try:
         yield
@@ -147,6 +157,16 @@ def to_http_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=404, detail=str(exc))
 
     return HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/events", status_code=204)
+def collect_event(payload: analytics.Event, request: Request):
+    if not (settings.ANALYTICS_ENABLED and settings.auth_enabled
+            and getattr(app.state, "analytics_ready", False)):
+        raise HTTPException(status_code=404)
+    player_id = resolve_player_id(request)
+    too_much(f"events:{player_id}", 60)
+    analytics.record(player_id, payload)
 
 
 @app.post("/session")

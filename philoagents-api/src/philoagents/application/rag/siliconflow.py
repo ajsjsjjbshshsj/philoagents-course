@@ -8,6 +8,7 @@ import numpy as np
 from loguru import logger
 
 from philoagents.config import settings
+from philoagents.infrastructure.trial_budget import embedding_allowed
 
 
 URL = "https://api.siliconflow.cn/v1/embeddings"
@@ -34,7 +35,7 @@ class HostedEncoder:
             self._retry_at = 0.0
 
     def query(self, text, model, dim):
-        if not self.available():
+        if not self.available() or not embedding_allowed(model):
             return None
         with self._lock:
             if self._client is None:

@@ -1,3 +1,4 @@
+import { track } from '../services/trialEvents.js';
 import { portraitById } from '../three3d/philosophers.js';
 import { portraitURL } from './SocratesPortrait.js';
 
@@ -104,9 +105,28 @@ export function offerInscription(turn) {
   save.download = `philoagents-${turn.philosopher_id || 'socrates'}.png`;
   const status = dialog.querySelector('p');
   let url;
+  let file;
+  const share = document.createElement('button');
+  share.textContent = '分享图片';
+  share.hidden = true;
+  save.after(share);
+  save.onclick = () => track('save_click');
+  share.onclick = async () => {
+    if (!file) return;
+    track('share_click');
+    try {
+      await navigator.share({files: [file]});
+      track('share_resolved');
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        status.textContent = '暂时无法分享，请先保存图片。';
+        status.hidden = false;
+      }
+    }
+  };
   async function preview() {
     make.disabled = toggle.disabled = true;
-    save.hidden = true;
+    share.hidden = save.hidden = true;
     canvas.hidden = true;
     status.hidden = true;
     try {
@@ -114,11 +134,18 @@ export function offerInscription(turn) {
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!dialog.open) return;
       if (!blob) throw new Error('PNG export failed');
+      if (!url) track('card');
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(blob);
       save.href = url;
       canvas.hidden = save.hidden = false;
       make.hidden = true;
+      if (navigator.share && navigator.canShare && typeof File === 'function') {
+        try {
+          file = new File([blob], save.download, {type: 'image/png'});
+          share.hidden = !navigator.canShare({files: [file]});
+        } catch { share.hidden = true; }
+      }
       toggle.parentElement.hidden = !turn.user_message;
     } catch {
       status.textContent = '图片加载失败，请重试。';

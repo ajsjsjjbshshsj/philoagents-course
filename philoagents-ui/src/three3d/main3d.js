@@ -1,3 +1,4 @@
+import { offerTrialStats, beginVisit, sampleFrame } from '../services/trialEvents.js';
 // 哲学小镇 3D 入口：第一人称漫游 + 点击/走近对话。
 // 与 Phaser 版并存：index.html 是 2D 版，3d.html 是本入口，后端接口共用。
 import * as THREE from 'three';
@@ -336,7 +337,9 @@ function toggleOverview(force) {
 }
 $('btn-overview').addEventListener('click', () => toggleOverview());
 
+const statsConsent = offerTrialStats($('start-btn'));
 function startRoam() {
+  if (statsConsent?.checked) beginVisit(document.body.classList.contains('touch'));
   started = true;
   canvas.focus();
   $('start-overlay').style.display = 'none';
@@ -379,6 +382,7 @@ function collide(pos) {
 
 function tick() {
   requestAnimationFrame(tick);
+  sampleFrame(started && !active && !directory.open && !overview);
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 

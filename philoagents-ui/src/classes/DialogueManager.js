@@ -1,3 +1,4 @@
+import { track } from '../services/trialEvents.js';
 import { createHistoryPanel } from '../chatHistory';
 import ApiService from '../services/ApiService';
 import WebSocketApiService from '../services/WebSocketApiService';
@@ -185,10 +186,15 @@ class DialogueManager {
       else this.dialogueBox.show(text, true);
     };
     show('…');
+    const sentAt = performance.now();
+    let firstMs;
     try {
       let result;
       try {
         result = await WebSocketApiService.sendMessage(npc, message, chunk => {
+          if (firstMs === undefined && chunk) {
+            firstMs = Math.min(120000, Math.round(performance.now() - sentAt));
+          }
           this.streamingText += chunk;
           show(this.streamingText);
         });
@@ -198,10 +204,12 @@ class DialogueManager {
         result = await ApiService.sendMessage(npc, message);
       }
       if (id !== this.dialogueId) return;
+      if (result.response?.trim()) track('reply', npc.id, firstMs);
       show(result.response);
       if (this.usesPortrait(npc)) this.portrait.complete(message, result);
     } catch (error) {
       if (id === this.dialogueId) {
+        track('failure', npc.id);
         console.error(error);
         show('连接中断，请稍后重试。');
       }
@@ -282,6 +290,7 @@ class DialogueManager {
       try {
         const turn = await ApiService.openPortrait(philosopher.id);
         if (id !== this.dialogueId) return;
+        track('opened', philosopher.id);
         showOpening(this.portrait, turn, message => this.submitMessage(message));
         this.enableInput();
       } catch (error) {

@@ -3,3 +3,4 @@ admin.env
 screenshots/
 .test-*
 *.sqlite*
+owner.binding

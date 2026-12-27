@@ -1,0 +1,11 @@
+# Optional single-worker enrollment for a pre-approved verified Gmail account.
+services:
+  analytics:
+    environment:
+      ADMIN_BINDING_FILE: /owner.binding
+    volumes:
+      - type: bind
+        source: ./owner.binding
+        target: /owner.binding
+        bind:
+          create_host_path: false

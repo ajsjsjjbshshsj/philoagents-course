@@ -12,6 +12,8 @@ Security guarantees:
 from __future__ import annotations
 
 import hmac
+import os
+import re
 import secrets
 import time
 from dataclasses import dataclass
@@ -160,6 +162,29 @@ class OAuthStateStore:
             del self._items[k]
 
 
+_binding_lock = Lock()
+
+
+def _bind_owner(path: str, sub: str) -> None:
+    """Single-worker service. Only an explicit enrollment marker permits a first write."""
+    if not re.fullmatch(r"[0-9]{1,255}", sub):
+        raise AuthError("无效账号")
+    try:
+        with _binding_lock, open(path, "r+b", buffering=0) as stream:
+            binding = stream.read(512)
+            expected = f"sub={sub}\n".encode("ascii")
+            if binding == b"UNBOUND\n":
+                stream.seek(0)
+                if stream.write(expected) != len(expected):
+                    raise AuthError("绑定失败")
+                stream.truncate()
+                os.fsync(stream.fileno())
+            elif binding != expected:
+                raise AuthError("账号未授权")
+    except OSError:
+        raise AuthError("无法读取管理员绑定") from None
+
+
 class GoogleOIDC:
     def __init__(
         self, cfg: AdminConfig, jwks_client: PyJWKClient | None = None
@@ -235,10 +260,16 @@ class GoogleOIDC:
 
         sub = str(claims.get("sub", "")).strip()
         email = str(claims.get("email", "")).strip().lower()
-        if not sub or sub != self.cfg.admin_google_sub or not email:
+        if (
+            not sub
+            or not email
+            or (self.cfg.admin_google_sub and sub != self.cfg.admin_google_sub)
+        ):
             raise AuthError("账号未授权")
         if self.cfg.admin_google_email and email != self.cfg.admin_google_email:
             raise AuthError("账号未授权")
         if claims.get("azp", self.cfg.google_client_id) != self.cfg.google_client_id:
             raise AuthError("客户端不匹配")
+        if not self.cfg.admin_google_sub:
+            _bind_owner(self.cfg.binding_file, sub)
         return {"sub": sub, "email": email, "name": str(claims.get("name", ""))[:80]}

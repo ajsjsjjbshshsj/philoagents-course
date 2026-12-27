@@ -181,3 +181,43 @@ def test_outage(setup):
     assert response.json()["unavailable"] and "secret" not in response.text
     db.fetch_events = lambda *_: []
     assert "overview" in c.get(url).json()
+
+
+def test_first_verified_owner_only(setup, tmp_path):
+    from dataclasses import replace
+
+    _, provider, db = setup
+    pin = tmp_path / "owner"
+    cfg = replace(
+        provider.cfg,
+        admin_google_email="owner@gmail.com",
+        admin_google_sub="",
+        binding_file=str(pin),
+    )
+    assert not cfg.oauth_configured
+    pin.write_bytes(b"UNBOUND\n")
+    assert cfg.oauth_configured
+    provider.cfg = cfg
+    with TestClient(
+        create_app(cfg, db, provider), base_url=origin, follow_redirects=False
+    ) as client:
+        group = (client, provider, db)
+        assert login(group, sub="999").status_code == 403
+        assert (
+            login(
+                group, sub="123", email=cfg.admin_google_email, email_verified=False
+            ).status_code
+            == 403
+        )
+        assert pin.read_bytes() == b"UNBOUND\n"
+        assert login(group, sub="123", email=cfg.admin_google_email).status_code == 303
+        assert pin.read_bytes() == b"sub=123\n"
+    with TestClient(
+        create_app(cfg, db, provider), base_url=origin, follow_redirects=False
+    ) as client:
+        group = (client, provider, db)
+        assert login(group, sub="999", email=cfg.admin_google_email).status_code == 403
+        assert client.get(url).status_code == 401
+        assert login(group, sub="123", email=cfg.admin_google_email).status_code == 303
+        pin.write_bytes(b"")
+        assert login(group, sub="123", email=cfg.admin_google_email).status_code == 403

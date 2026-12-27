@@ -35,6 +35,7 @@ class AdminConfig:
     google_redirect_uri: str = ""
     admin_google_sub: str = ""
     admin_google_email: str = ""
+    binding_file: str = ""
     session_cookie_name: str = "__Secure-philo_admin_session"
     session_idle_seconds: int = 30 * 60
     session_absolute_seconds: int = 8 * 3600
@@ -61,7 +62,13 @@ class AdminConfig:
 
     @property
     def admin_allowlist_configured(self) -> bool:
-        return bool(self.admin_google_sub.strip())
+        if self.admin_google_sub.strip():
+            return True
+        return bool(
+            self.binding_file
+            and self.admin_google_email.endswith("@gmail.com")
+            and Path(self.binding_file).is_file()
+        )
 
     @property
     def resolved_static_dir(self) -> Path | None:
@@ -92,6 +99,7 @@ def load_config() -> AdminConfig:
         google_client_id=os.getenv("ADMIN_GOOGLE_CLIENT_ID", "").strip(),
         google_client_secret=os.getenv("ADMIN_GOOGLE_CLIENT_SECRET", "").strip(),
         google_redirect_uri=os.getenv("ADMIN_GOOGLE_REDIRECT_URI", "").strip(),
+        binding_file=os.getenv("ADMIN_BINDING_FILE", "").strip(),
         admin_google_sub=os.getenv("ADMIN_GOOGLE_SUB", "").strip(),
         admin_google_email=os.getenv("ADMIN_GOOGLE_EMAIL", "").strip().lower(),
         session_idle_seconds=_int_env("ADMIN_SESSION_IDLE_SECONDS", 1800, 60, 86400),

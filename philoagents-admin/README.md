@@ -43,3 +43,7 @@ uv run --frozen python -m philoagents_admin.preview
 4. 核对两个现有外部网络名称、磁盘与蓝绿切换期间剩余内存。独立目录运行 `docker compose --profile admin up -d analytics`，只启动本服务。检查容器健康、内存、内部只读权限和账本读取。服务限 0.4 核及 256 MiB，无公开端口。/healthz 仅供容器内部检查启动配置，不代表外部登录或数据源已实测。
 5. 先确认游戏 Caddyfile 已含 `import /config/philo-admin/*.caddy`。这条可选导入由仓库模板随游戏发布保留，空目录不启用管理站。不要直接覆盖现有蓝绿 Caddyfile。将 deploy/admin.caddy.example 中域名换成管理域名，独立放入 Caddy 持久卷 /config/philo-admin/admin.caddy。备份原片段，在 Caddy 容器执行 `caddy validate --config /etc/caddy/Caddyfile` 后再 `caddy reload --config /etc/caddy/Caddyfile`。若校验失败立即恢复片段。避免与游戏发布同时操作。验证游戏两个入口、健康检查、WebSocket、管理页拒绝未登录及其他用户、本人登录和注销，再对照日报核对指标。
 6. 停用时先将片段移出匹配目录，校验并热重载，随后只在独立目录运行 `docker compose --profile admin stop analytics`。回滚时恢复旧镜像标签与对应片段，重复检查。不要重启游戏或数据库。回滚到不含 import 的旧游戏版本会隐藏管理入口。
+
+### 指定 Gmail 的首次绑定（可选）
+
+已知 sub 时仍优先使用 ADMIN_GOOGLE_SUB。若仅知道本人的 Gmail，先填写唯一的 ADMIN_GOOGLE_EMAIL，保持 ADMIN_GOOGLE_SUB 为空。仅在首次部署时，由主机管理员在独立部署目录以排他创建方式写入 owner.binding，内容为 ASCII 的 UNBOUND 和一个 LF，属主 10001，权限 0600。使用 docker compose -f compose.yaml -f binding.yaml --profile admin 启动单个实例和单个 worker。首次登录须通过 Google 的签名、签发者、客户端、有效期、nonce 和已验证 Gmail 邮箱精确匹配，再将 sub 固定到该文件。文件损坏、缺失、邮箱不符或 sub 改变均拒绝。升级和回滚时保留原文件，不得重新初始化。该文件仅用于管理员身份，不授予对游戏存储的写权限。

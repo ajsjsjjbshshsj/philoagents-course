@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <link rel="icon" href="data:," />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>PhiloAgents Analytics · 哲思大厅</title>
+  </head>
+  <body>
+    <div id="shade"></div>
+    <aside>
+      <a class="brand" href="#overview">
+        <svg
+          width="38"
+          height="40"
+          viewBox="0 0 40 42"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M2 13 20 3l18 10zM5 16h30M5 35h30M2 38h36M9 19v13m3-13v13m6-13v13m4-13v13m6-13v13m3-13v13"
+          />
+          <path d="M18 10l2-2 2 2" />
+        </svg>
+        <div>PhiloAgents<small>ANALYTICS</small></div>
+      </a>
+      <nav></nav>
+      <div id="etching"></div>
+      <div class="sidefoot">
+        <span id="shield"></span>
+        <div>私人观测台<small>仅管理员可见</small></div>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <button id="menu" aria-label="展开导航"></button
+        ><span class="crumb">哲思大厅 <i> / </i> 运营观测台</span>
+        <div class="right">
+          <span id="mode"></span><span id="clock"></span>
+          <div class="account">
+            <button id="person" aria-label="账户选项">A</button>
+            <div id="accountBox" hidden>
+              <strong>管理员</strong
+              ><label><input type="checkbox" id="auto" /> 每 5 分钟刷新</label
+              ><button id="logout">退出登录</button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <div class="wrap">
+        <section class="heading">
+          <div>
+            <h1></h1>
+            <div id="sample"></div>
+          </div>
+          <div class="tools">
+            <div class="select">
+              <span id="calendar"></span
+              ><select id="days" aria-label="统计周期">
+                <option value="1">今天</option>
+                <option value="0">昨天</option>
+                <option selected value="7">最近 7 天</option>
+                <option value="14">最近 14 天</option>
+                <option value="30">最近 30 天</option>
+                <option value="-1">自定义日期</option>
+              </select>
+            </div>
+            <button
+              id="refresh"
+              aria-label="刷新数据"
+              title="刷新数据，汇总缓存最长 5 分钟"
+            ></button>
+          </div>
+        </section>
+        <form id="dates" hidden>
+          <input id="from" type="date" aria-label="开始日期" required /><span
+            >至</span
+          ><input id="to" type="date" aria-label="结束日期" required /><button>
+            应用
+          </button>
+        </form>
+        <div id="content" aria-live="polite"></div>
+        <footer>
+          仅含主动同意统计的 3D 玩家 · 北京时间 UTC+8 · 保留 30 天
+        </footer>
+      </div>
+    </main>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

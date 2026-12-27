@@ -1,0 +1,37 @@
+name: philoagents-analytics
+services:
+  analytics:
+    image: ${ADMIN_IMAGE:-philoagents-admin:local}
+    profiles: [admin]
+    restart: unless-stopped
+    env_file: ./admin.env
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 48
+    mem_limit: 256m
+    cpus: 0.40
+    networks: [storage, edge]
+    volumes:
+      - type: bind
+        source: ${ADMIN_LEDGER_DIR:-/opt/philoagents/ledger}
+        target: /ledger
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8766/healthz',timeout=2)"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
+networks:
+  storage:
+    external: true
+    name: philoagents-prod_storage
+  edge:
+    external: true
+    name: philoagents-prod_edge

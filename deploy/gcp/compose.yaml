@@ -30,6 +30,10 @@ services:
 
   api:
     <<: *runtime
+    image: philoagents-api:local
+    volumes:
+      - ./backend.env:/app/.env:ro
+      - ./ledger:/ledger
     build:
       context: ../../philoagents-api
       dockerfile: Dockerfile.prod
@@ -39,16 +43,14 @@ services:
         condition: service_healthy
     networks: [storage, edge]
     environment:
-      MONGO_URI: mongodb://game:${APP_DB_PASSWORD:?required}@mongo:27017/philoagents?authSource=philoagents&directConnection=true&serverSelectionTimeoutMS=5000
+      TRIAL_BUDGET_REQUIRED: "true"
+      TRIAL_BUDGET_DB: /ledger/daily.sqlite
+      ANALYTICS_ENABLED: "false"
       MONGO_DB_NAME: philoagents
       EMBEDDING_PROVIDER: siliconflow
-      SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:?required}
       EMBEDDING_TIMEOUT_SECONDS: "1.5"
       EMBEDDING_COOLDOWN_SECONDS: "15"
       ENGLISH_MIN_SCORE: "0.45"
-      QWEN_API_KEY: ${QWEN_API_KEY:?required}
-      QWEN_MODEL: ${QWEN_MODEL:-qwen3.8-flash}
-      SESSION_SECRET: ${SESSION_SECRET:?required}
       CORS_ORIGINS: ${GAME_ORIGIN:?set the HTTPS game origin}
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health',timeout=3)"]
@@ -73,6 +75,7 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv:ro
       - tls:/data
       - caddy_config:/config
 

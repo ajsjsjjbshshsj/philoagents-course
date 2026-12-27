@@ -64,6 +64,7 @@ module.exports = {
     plugins: [
         new CleanWebpackPlugin(),
         new webpack.DefinePlugin({
+            __TRIAL_STATS__: JSON.stringify(process.env.PHILOAGENTS_ANALYTICS === '1'),
             __PHILOAGENTS_API_ORIGIN__: JSON.stringify(apiOrigin),
             "typeof CANVAS_RENDERER": JSON.stringify(true),
             "typeof WEBGL_RENDERER": JSON.stringify(true),

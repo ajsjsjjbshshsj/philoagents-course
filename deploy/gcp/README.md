@@ -1,6 +1,8 @@
 # Google Cloud 小规模试玩配置
 
-适用于单台 e2-medium（4 GB）、Ubuntu 24.04、50 GB 持久盘和独立静态站点。Docker Compose 仅运行 API、MongoDB 和 Caddy。建议在本机或构建机打包镜像和前端，避免占用试玩机器的内存。API 单进程上限 1500 MiB，MongoDB 1100 MiB（WiredTiger 缓存 0.35 GiB），Caddy 160 MiB。其余留给系统、容器运行时和突发负载。上线前需要在目标机器上检查并发和内存。
+适用于单台 2 核 4 GB Ubuntu 24.04 VM。Caddy 同域提供 3D 默认入口、2D 静态页面、HTTP 和 WebSocket。API 单进程上限 1500 MiB，MongoDB 1100 MiB，Caddy 160 MiB。发布期间临时并行两套 API，先检查内存和可用磁盘。
+
+**已有试玩服务器**请直接阅读[发布与回退](RELEASE.md)。不要在已有服务器上执行初始化、覆盖 .env、清空数据卷或重新导入资料。统计采集和生产发布默认关闭。查看[试玩指标与预算](TRIAL.md)。
 
 ## 开发与生产切换
 
@@ -10,11 +12,18 @@
 - 托管模式仅发送检索查询（最多 512 字符，可能含玩家原话或工具选择的查询）。不上传全部聊天历史或整库。对外试玩时应说明此第三方处理。Qwen 仍负责生成回复。
 - HTTP 客户端使用连接池，每个网络阶段默认超时 1.5 秒，等连接上限 0.1 秒。服务异常、认证失败、限流或向量无效时跳过取证，继续按角色和历史对话。默认冷却 15 秒，下一次有效问题自动尝试恢复。连接池满只跳过当前请求。不会启动本地模型。此机制不覆盖 Qwen 或数据库本身不可用。
 
-## 准备
+## 仅在新机器上准备
 
-1. 在此目录复制 .env.example 为 .env，限制为部署用户可读。三处密码分别用 openssl rand -hex 32 生成并独立保存。数据库密码使用十六进制以便嵌入 URI。API_DOMAIN 填后端域名，不含协议。GAME_ORIGIN 填玩家访问的前端 HTTPS 源，不加路径或末尾斜杠。密钥只放服务端。缺少必填项时 Compose 拒绝解析。不要共享展开后的 compose config。
-2. 将 API 域名解析到 VM，公网只给 Caddy 开放 TCP 80 和 443，管理访问限可信来源。API 信任上游代理头，8000 和 27017 不映射宿主机端口。保持 edge 网络仅供 Caddy 和 API 使用。Caddy 自动处理 HTTPS 和 WebSocket，WebSocket 校验前端 Origin。
-3. 在 philoagents-ui 目录设置公开构建变量 PHILOAGENTS_API_URL=https://api.example.com 后运行 npm ci 和 npm run build-nolog，将 dist 作为静态站点内容。两个入口是 /index.html 和 /3d.html，WebSocket 对应 wss://api.example.com/ws/chat。不要把后端 .env 复制到前端。
+1. 在本目录复制 .env.example 为 .env。分别填写同域的 API_DOMAIN 和 GAME_ORIGIN，如 game.example.com 和 https://game.example.com。使用两个独立的随机十六进制数据库密码。复制 backend.env.example 为 backend.env，替换其中的 DB_PASSWORD 为 .env 中的 APP_DB_PASSWORD，再独立生成 SESSION_SECRET 并填写两家模型密钥。后端文件只挂载给 API。不要将这两个文件打进镜像或在日志打印展开的配置。
+2. 在 Linux 上准备持久化目录。只在新机初始化空账本。保留目录的写权限以便 SQLite 创建事务日志。已有账本迁移需连同数据库另行备份。
+3. 本地前端运行 npm ci 与 npm run build-nolog，将 dist 内容放入 site/。生产前端保持 PHILOAGENTS_API_URL 未设置，使用当前 HTTPS 域名。Caddy 公开 TCP 80 和 443，8000 和 27017 不映射到主机。管理访问独立限制。
+
+```sh
+chmod 600 .env backend.env
+sudo chown 10001:10001 backend.env
+sudo install -d -m 700 -o 10001 -g 10001 ledger
+mkdir -p site
+```
 
 ## 仅校验文件
 

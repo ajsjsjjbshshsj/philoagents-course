@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     MONGO_LONG_TERM_MEMORY_COLLECTION: str = "philosopher_long_term_memory"
     MONGO_CHAT_HISTORY_COLLECTION: str = "chat_history"
 
+    # Production uses a persistent SQLite ledger outside the API image.
+    TRIAL_BUDGET_DB: str = ""
+    TRIAL_BUDGET_REQUIRED: bool = False
+    ANALYTICS_ENABLED: bool = False
+
     # --- HTTP surface configuration ---
     # Comma separated, and it must list the origin the UI is actually served from: compose
     # publishes it on 8088, `npm run dev` on 8080. "*" is only valid without credentials.

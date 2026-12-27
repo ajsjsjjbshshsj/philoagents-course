@@ -4,6 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      package:
+        type: boolean
+        default: false
+      analytics:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   api:
@@ -17,14 +28,26 @@ jobs:
         with:
           enable-caching: true
       - run: uv sync --frozen
-      - run: uv run ruff check src tests scripts tools
+      - run: uv run ruff check src tests scripts tools ../deploy/gcp
       - run: uv run pytest -q
 
   api-image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build philoagents-api
+      - run: python3 -m unittest discover -s deploy/gcp
+      - run: bash -n deploy/gcp/publish.sh
+      - run: docker build -t philoagents-api:ci -f philoagents-api/Dockerfile.prod philoagents-api
+      - run: python3 deploy/gcp/smoke.py philoagents-api:ci
+      - if: inputs.package
+        run: docker save philoagents-api:ci | gzip -1 > api.tar.gz
+      - if: inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: trial-api
+          path: api.tar.gz
+          retention-days: 1
+          overwrite: true
 
   ui:
     runs-on: ubuntu-latest
@@ -39,4 +62,16 @@ jobs:
           cache: npm
           cache-dependency-path: philoagents-ui/package-lock.json
       - run: npm ci
+      - run: node --test src/classes/*.test.js src/services/*.test.js
       - run: npm run build-nolog
+        env:
+          PHILOAGENTS_ANALYTICS: ${{ inputs.analytics && '1' || '0' }}
+      - if: inputs.package
+        run: tar -czf site.tar.gz -C dist .
+      - if: inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: trial-site
+          path: philoagents-ui/site.tar.gz
+          retention-days: 1
+          overwrite: true

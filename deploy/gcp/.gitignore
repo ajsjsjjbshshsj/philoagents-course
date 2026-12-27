@@ -1,3 +1,9 @@
 .env
 *.archive*
 *.bson
+backend.env
+tmp*/
+ledger/
+site/
+releases/
+*.tar.gz

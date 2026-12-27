@@ -1,3 +1,4 @@
+import { track } from '../services/trialEvents.js';
 import { createHistoryPanel } from '../chatHistory';
 import ApiService from '../services/ApiService';
 import WebSocketApiService from '../services/WebSocketApiService';
@@ -50,7 +51,10 @@ class DialogueManager {
 
     input.id = 'philo-chat-input';
     input.type = 'text';
-    input.placeholder = '请输入中文，按回车发送';
+    input.enterKeyHint = 'send';
+    input.placeholder = document.body.classList.contains('touch')
+      ? '输入中文与哲学家交谈'
+      : '请输入中文，按回车发送';
     input.maxLength = 1000;
     input.autocomplete = 'off';
 
@@ -76,10 +80,19 @@ class DialogueManager {
 
     document.body.appendChild(input);
     this.chatInput = input;
-    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription, this.onEmotion);
 
     let composing = false;
     let lastCompositionEnd = 0;
+
+    const sendCurrent = async () => {
+      if (composing || Date.now() - lastCompositionEnd < 100) return;
+      if (!this.isTyping || this.isStreaming) return;
+      const message = input.value.trim();
+      if (!message) return;
+      await this.submitMessage(message);
+    };
+
+    this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription, this.onEmotion, sendCurrent);
 
     input.addEventListener('compositionstart', () => {
       composing = true;
@@ -107,15 +120,7 @@ class DialogueManager {
 
       if (event.key === 'Enter') {
         event.preventDefault();
-
-        // 防止拼音选词时的回车被当作发送
-        if (Date.now() - lastCompositionEnd < 100) return;
-        if (!this.isTyping || this.isStreaming) return;
-
-        const message = input.value.trim();
-        if (!message) return;
-
-        await this.submitMessage(message);
+        await sendCurrent();
       }
     });
 
@@ -142,6 +147,7 @@ class DialogueManager {
     if (!this.isTyping || this.isStreaming || !message.trim()) return;
     this.currentMessage = message;
     this.isTyping = false;
+    this.portrait.setInputVisible(false);
     this.chatInput.style.display = 'none';
     this.chatInput.blur();
     await this.handleEnterKey();
@@ -185,10 +191,15 @@ class DialogueManager {
       else this.dialogueBox.show(text, true);
     };
     show('…');
+    const sentAt = performance.now();
+    let firstMs;
     try {
       let result;
       try {
         result = await WebSocketApiService.sendMessage(npc, message, chunk => {
+          if (firstMs === undefined && chunk) {
+            firstMs = Math.min(120000, Math.round(performance.now() - sentAt));
+          }
           this.streamingText += chunk;
           show(this.streamingText);
         });
@@ -198,10 +209,12 @@ class DialogueManager {
         result = await ApiService.sendMessage(npc, message);
       }
       if (id !== this.dialogueId) return;
+      if (result.response?.trim()) track('reply', npc.id, firstMs);
       show(result.response);
       if (this.usesPortrait(npc)) this.portrait.complete(message, result);
     } catch (error) {
       if (id === this.dialogueId) {
+        track('failure', npc.id);
         console.error(error);
         show('连接中断，请稍后重试。');
       }
@@ -218,7 +231,11 @@ class DialogueManager {
     this.isTyping = true;
     this.chatInput.value = '';
     this.chatInput.style.display = 'block';
-    this.chatInput.focus();
+    this.portrait.setInputVisible(true);
+    // 手机端不自动弹软键盘，避免遮挡开场对白与快捷选项
+    if (!document.body.classList.contains('touch')) {
+      this.chatInput.focus();
+    }
   }
 
   // === UI Management ===
@@ -282,6 +299,7 @@ class DialogueManager {
       try {
         const turn = await ApiService.openPortrait(philosopher.id);
         if (id !== this.dialogueId) return;
+        track('opened', philosopher.id);
         showOpening(this.portrait, turn, message => this.submitMessage(message));
         this.enableInput();
       } catch (error) {

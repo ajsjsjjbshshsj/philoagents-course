@@ -10,6 +10,7 @@ const replies = [
 export function showOpening(portrait, turn, submit) {
   portrait.display(turn.user_message || '', turn.assistant_message);
   portrait.turn = { ...turn, philosopher_id: portrait.id };
+  portrait.syncInscribe?.();
   portrait.change(turn.emotion);
   if (turn.kind !== 'opening') return;
 

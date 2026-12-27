@@ -92,6 +92,8 @@ export function offerInscription(turn) {
   dialog.setAttribute('aria-label', '对话石板');
   dialog.innerHTML = [
     '<canvas hidden aria-label="石板预览"></canvas>',
+    '<img class="inscription-preview" hidden alt="对话石板预览">',
+    '<p class="inscription-tip" hidden>长按图片可保存至相册</p>',
     '<label hidden><input type="checkbox"> 隐藏我的原话</label>',
     '<p role="status" hidden></p>',
     '<div><button class="engrave">刻入石板</button>',
@@ -99,11 +101,13 @@ export function offerInscription(turn) {
     '<button class="cancel">返回</button></div>'
   ].join('');
   const canvas = dialog.querySelector('canvas');
+  const previewImg = dialog.querySelector('.inscription-preview');
+  const tip = dialog.querySelector('.inscription-tip');
   const toggle = dialog.querySelector('input');
   const make = dialog.querySelector('.engrave');
   const save = dialog.querySelector('a');
   save.download = `philoagents-${turn.philosopher_id || 'socrates'}.png`;
-  const status = dialog.querySelector('p');
+  const status = dialog.querySelector('p[role="status"]');
   let url;
   let file;
   const share = document.createElement('button');
@@ -127,7 +131,8 @@ export function offerInscription(turn) {
   async function preview() {
     make.disabled = toggle.disabled = true;
     share.hidden = save.hidden = true;
-    canvas.hidden = true;
+    previewImg.hidden = true;
+    tip.hidden = true;
     status.hidden = true;
     try {
       await drawCard(canvas, turn, toggle.checked);
@@ -137,8 +142,10 @@ export function offerInscription(turn) {
       if (!url) track('card');
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(blob);
+      previewImg.src = url;
       save.href = url;
-      canvas.hidden = save.hidden = false;
+      previewImg.hidden = save.hidden = false;
+      tip.hidden = !document.body.classList.contains('touch');
       make.hidden = true;
       if (navigator.share && navigator.canShare && typeof File === 'function') {
         try {

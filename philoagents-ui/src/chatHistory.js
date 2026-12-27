@@ -74,12 +74,22 @@ export function createHistoryPanel(scene, portrait = null) {
         gap: '10px'
     });
 
-    panel.append(title, close, picker, messages);
+    const header = document.createElement('div');
+    header.className = 'history-head';
+    header.append(title, close);
+    panel.append(header, picker, messages);
     if (portrait) {
         button.removeAttribute('style');
         button.className = 'history-toggle';
         button.textContent = '历史对白';
+        panel.removeAttribute('style');
+        panel.style.display = 'none';
         panel.className = 'history-panel';
+        close.textContent = '×';
+        close.setAttribute('aria-label', '关闭历史记录');
+        picker.removeAttribute('style');
+        messages.removeAttribute('style');
+        messages.className = 'history-messages';
         portrait.querySelector('header').insertBefore(button, portrait.querySelector('header button'));
         portrait.append(panel);
     } else {

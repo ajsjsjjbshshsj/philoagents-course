@@ -3,18 +3,21 @@
 <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="./favicon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>哲学小镇 3D · PhiloAgents</title>
     <link rel="stylesheet" href="./style.css" />
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #141a2c;
+            overscroll-behavior: none; -webkit-user-select: none; user-select: none;
             font-family: "Songti SC", SimSun, "Microsoft YaHei", "PingFang SC", Arial, sans-serif; color: #f5edd8; }
         #scene { position: fixed; inset: 0; touch-action: none; cursor: grab; }
         #scene:active { cursor: grabbing; }
         .hud { position: fixed; z-index: 10; }
         #topbar { top: 0; left: 0; right: 0; display: flex; align-items: flex-start;
-            justify-content: space-between; padding: 12px 14px; pointer-events: none; gap: 10px; }
+            justify-content: space-between;
+            padding: calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 12px calc(14px + env(safe-area-inset-left));
+            pointer-events: none; gap: 10px; }
         #title-card { background: rgba(37,28,20,.78); border: 1px solid rgba(201,162,39,.65);
             border-radius: 4px; padding: 10px 14px; max-width: min(430px, 72vw); backdrop-filter: blur(6px); }
         #title-card h1 { margin: 0; font-size: 19px; letter-spacing: 2px; color: #f5edd8; }
@@ -24,16 +27,18 @@
         .tool-btn { border: 1px solid rgba(201,162,39,.7); background: rgba(37,28,20,.82); color: #f5edd8;
             border-radius: 4px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
         .tool-btn:hover, .tool-btn.active { background: #dfbc7e; color: #24180d; font-weight: 700; }
-        #hint { left: 50%; bottom: 48px; transform: translateX(-50%); display: none;
+        #hint { left: 50%; bottom: calc(48px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: none;
             background: rgba(37,28,20,.85); border: 1px solid #dfbc7e; color: #f5edd8;
             padding: 9px 18px; border-radius: 4px; font-size: 14px; cursor: pointer; white-space: nowrap; }
-        #guide { bottom: 0; left: 0; width: 100%; padding: 36px 24px 20px;
+        #guide { bottom: 0; left: 0; width: 100%;
+            padding: 36px calc(24px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
             display: flex; align-items: center; justify-content: space-between;
             background: linear-gradient(transparent, #150f09aa); pointer-events: none;
             color: #fff3dd; font-size: 14px; letter-spacing: .08em; text-shadow: 0 1px 6px #120e07; }
         #approach { pointer-events: auto; }
         body.nearby #guide, body.touch #guide span { display: none; }
-        #joystick { left: 22px; bottom: 92px; width: 112px; height: 112px; border-radius: 50%;
+        #joystick { left: calc(22px + env(safe-area-inset-left)); bottom: calc(92px + env(safe-area-inset-bottom));
+            width: 112px; height: 112px; border-radius: 50%;
             border: 1.5px solid rgba(245,237,216,.4); background: rgba(37,28,20,.35);
             display: none; touch-action: none; }
         #stick { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%;
@@ -41,6 +46,7 @@
         body.touch #joystick { display: block; }
         #scene:focus { outline: none; }
         body.talking .hud { visibility: hidden; }
+        body.touch a[href="./index.html"] { display: none; }
         .socrates:not([hidden]) { background: #160f084d; backdrop-filter: blur(4px); }
         @media (min-width: 1000px) and (min-height: 790px) {
             .socrates-frame { width: min(92vw, 129dvh, 1450px); height: min(82dvh, 940px); }
@@ -48,8 +54,8 @@
             .socrates-choices button { font-size: clamp(15px, 1.8dvh, 20px); }
         }
         .socrates header .history-toggle {
-            font: 15px "Songti SC", SimSun, serif; margin-left: auto; margin-right: 18px; }
-        .history-panel { background: #251d16 !important; border: 1px solid #a98c5f; }
+            font: 14px/1 "Songti SC", SimSun, serif; margin-left: 0; margin-right: 0; }
+        .history-panel { background: #251d16; border: 1px solid #a98c5f; }
         .history-panel > button, .history-panel select { color: #efd6a5; background: #3b2b1b; }
         #start-overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center;
             justify-content: center; background: radial-gradient(ellipse at 50% 35%, rgba(169,120,69,.04), rgba(28,18,10,.88));
@@ -89,6 +95,51 @@
             .tool-btn { padding: 7px 8px; }
             #title-card { flex-shrink: 0; }
         }
+        /* 竖屏手机上的轻提示（可关闭，不强行阻断） */
+        #rotate-tip {
+            position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom));
+            transform: translateX(-50%); z-index: 40;
+            display: none; align-items: center; gap: 10px;
+            background: rgba(37,28,20,.92); border: 1px solid rgba(223,188,126,.8);
+            color: #f5edd8; border-radius: 999px; padding: 7px 12px 7px 14px;
+            font-size: 13px; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+        }
+        #rotate-tip button {
+            background: none; border: 0; color: #dfbc7e; font-size: 18px; line-height: 1;
+            padding: 0 2px; cursor: pointer;
+        }
+        body.touch:not(.talking) #rotate-tip:not(.dismissed) { display: none; }
+        @media (max-width: 680px) and (orientation: portrait) {
+            body.touch:not(.talking) #rotate-tip:not(.dismissed) { display: flex; }
+            body.touch #guide { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+        }
+        /* 手机横屏紧凑布局 */
+        @media (max-height: 520px) and (orientation: landscape) {
+            #title-card { padding: 7px 11px; }
+            #title-card h1 { font-size: 15px; letter-spacing: 1px; }
+            #objective { display: none; }
+            .tool-btn { padding: 6px 10px; font-size: 12px; }
+            #joystick {
+                width: 96px; height: 96px;
+                left: calc(18px + env(safe-area-inset-left));
+                bottom: calc(20px + env(safe-area-inset-bottom));
+            }
+            #stick { width: 42px; height: 42px; }
+            #guide {
+                padding: 18px calc(18px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+            }
+            body.touch #guide { justify-content: flex-end; }
+            #hint { bottom: calc(22px + env(safe-area-inset-bottom)); padding: 7px 14px; font-size: 13px; }
+            #start-card { padding: 20px 26px; max-width: 460px; }
+            #start-card h1 { font-size: 26px; letter-spacing: 4px; }
+            #start-card p { font-size: 13px; line-height: 1.55; margin: 6px 0; }
+            #start-btn { margin-top: 10px; font-size: 16px; padding: 10px 32px; }
+            #directory { width: min(92vw, 760px); padding: 14px 20px; max-height: 92dvh; }
+            #directory header { margin-bottom: 10px; }
+            #directory h2 { font-size: 19px; }
+            #visitors { grid-template-columns: repeat(6, 1fr); gap: 8px; }
+            #visitors span { padding: 5px 0 2px; font-size: 12px; }
+        }
     </style>
 </head>
 <body>
@@ -120,6 +171,10 @@
             <button type="button" id="directory-close" aria-label="关闭人物选择">×</button></header>
         <div id="visitors"></div>
     </dialog>
+    <div id="rotate-tip" role="status" aria-live="polite">
+        <span>横屏漫游与对话体验更佳</span>
+        <button type="button" id="rotate-tip-close" aria-label="关闭横屏提示">×</button>
+    </div>
     <div id="start-overlay">
         <div id="start-card">
             <h1>哲学小镇 <span>· 柱廊</span></h1>

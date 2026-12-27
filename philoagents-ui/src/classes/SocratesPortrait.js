@@ -7,7 +7,7 @@ export function portraitURL(emotion, id = 'socrates') {
 }
 
 export default class SocratesPortrait {
-  constructor(onClose, onSelect, onEmotion) {
+  constructor(onClose, onSelect, onEmotion, onSend) {
     this.onEmotion = onEmotion;
     this.root = document.createElement('section');
     this.root.className = 'socrates';
@@ -16,16 +16,22 @@ export default class SocratesPortrait {
       <div class="socrates-frame">
         <div class="socrates-art"></div>
         <div class="socrates-talk">
-          <header><span>ΣΩΚΡΑΤΗΣ</span><button type="button" aria-label="离开对话">×</button></header>
+          <header><span>ΣΩΚΡΑΤΗΣ</span><button type="button" class="inscribe-toggle" hidden>刻石</button><button type="button" class="close-btn" aria-label="离开对话">×</button></header>
           <h2>苏格拉底</h2>
           <div class="socrates-lines" aria-live="polite">
             <button type="button" class="player-line" title="点击对白刻入石板"></button>
             <button type="button" class="sage-line" title="点击对白刻入石板"></button>
           </div>
-          <div class="socrates-entry"></div>
+          <div class="socrates-entry">
+            <div class="socrates-input-row" hidden>
+              <button type="button" class="socrates-send">发送</button>
+            </div>
+          </div>
         </div>
       </div>`;
-    this.root.querySelector('button').onclick = onClose;
+    this.root.querySelector('.close-btn').onclick = onClose;
+    this.inscribeBtn = this.root.querySelector('.inscribe-toggle');
+    this.inscribeBtn.onclick = () => { if (this.turn) onSelect(this.turn); };
     this.root.addEventListener('keydown', event => {
       event.stopPropagation();
       if (event.key === 'Escape') onClose();
@@ -33,17 +39,29 @@ export default class SocratesPortrait {
     this.player = this.root.querySelector('.player-line');
     this.sage = this.root.querySelector('.sage-line');
     this.entry = this.root.querySelector('.socrates-entry');
+    this.inputRow = this.root.querySelector('.socrates-input-row');
+    this.sendBtn = this.root.querySelector('.socrates-send');
+    this.sendBtn.onclick = () => onSend?.();
     this.player.onclick = this.sage.onclick = () => {
       if (this.turn) onSelect(this.turn);
     };
     document.body.append(this.root);
   }
 
+  setInputVisible(visible) {
+    this.inputRow.hidden = !visible;
+  }
+
+  syncInscribe() {
+    this.inscribeBtn.hidden = !this.turn?.assistant_message;
+  }
+
   open(input, id = 'socrates') {
     const person = portraitById.get(id);
     this.root.querySelector('h2').textContent = person.zh;
     this.root.querySelector('header span').textContent = person.name;
-    this.entry.append(input);
+    this.inputRow.prepend(input);
+    this.setInputVisible(false);
     this.root.hidden = false;
     if (this.id !== id) {
       this.id = id;
@@ -73,6 +91,7 @@ export default class SocratesPortrait {
   display(player, sage) {
     this.entry.querySelector('.socrates-choices')?.remove();
     this.turn = null;
+    this.syncInscribe();
     this.player.textContent = player;
     this.sage.textContent = sage;
     const lines = this.sage.parentElement;
@@ -82,15 +101,18 @@ export default class SocratesPortrait {
   complete(message, result) {
     this.turn = { philosopher_id: this.id, user_message: message, assistant_message: result.response,
       emotion: result.emotion, turn_index: result.turn_index };
+    this.syncInscribe();
     this.change(result.emotion);
   }
 
   close() {
     this.entry.querySelector('.socrates-choices')?.remove();
+    this.setInputVisible(false);
     this.root.hidden = true;
     const input = this.entry.querySelector('input');
     if (input) document.body.append(input);
     this.turn = null;
+    this.syncInscribe();
   }
 
   destroy() {

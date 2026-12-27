@@ -75,12 +75,25 @@ function resize() {
   cinema.resize();
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 resize();
 
-if ('ontouchstart' in window) document.body.classList.add('touch');
+const isTouch = 'ontouchstart' in window || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+if (isTouch) document.body.classList.add('touch');
+
+const rotateTip = $('rotate-tip');
+if (rotateTip) {
+  try {
+    if (sessionStorage.getItem('philo-hide-rotate-tip') === '1') rotateTip.classList.add('dismissed');
+  } catch { /* ignore storage errors */ }
+  $('rotate-tip-close')?.addEventListener('click', () => {
+    rotateTip.classList.add('dismissed');
+    try { sessionStorage.setItem('philo-hide-rotate-tip', '1'); } catch { /* ignore storage errors */ }
+  });
+}
 
 const socrates = figures.get('socrates');
-world.drawBoard('哲学小镇', ['选择一位哲学家', '走近后按空格交谈']);
+world.drawBoard('哲学小镇', ['选择一位哲学家', isTouch ? '走近后轻点交谈' : '走近后按空格交谈']);
 
 // ---------- 对话面板 ----------
 let active = null;
@@ -235,23 +248,30 @@ window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
 let dragging = null;
 canvas.addEventListener('pointerdown', (e) => {
-  if (active) return;
+  if (active || dragging) return;
   dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!dragging || overview) return;
+  if (!dragging || e.pointerId !== dragging.id || overview) return;
   const dx = e.clientX - dragging.x;
   const dy = e.clientY - dragging.y;
   dragging.moved += Math.abs(dx) + Math.abs(dy);
   dragging.x = e.clientX;
   dragging.y = e.clientY;
-  player.yaw += dx * 0.0042;
-  player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.0032, -0.9, 0.9);
+  const yawScale = e.pointerType === 'touch' ? 0.0056 : 0.0042;
+  const pitchScale = e.pointerType === 'touch' ? 0.004 : 0.0032;
+  player.yaw += dx * yawScale;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - dy * pitchScale, -0.9, 0.9);
 });
-canvas.addEventListener('pointerup', (e) => {
-  const wasClick = dragging && dragging.moved < 7;
+const endDrag = (e) => {
+  if (!dragging || e.pointerId !== dragging.id) return false;
+  const wasClick = dragging.moved < 7;
   dragging = null;
+  return wasClick;
+};
+canvas.addEventListener('pointerup', (e) => {
+  const wasClick = endDrag(e);
   if (!wasClick || !started || overview) return;
   // 点击人物：射线检测
   const ndc = new THREE.Vector2(
@@ -268,6 +288,7 @@ canvas.addEventListener('pointerup', (e) => {
     if (p) goTalk(p);
   }
 });
+canvas.addEventListener('pointercancel', (e) => { endDrag(e); });
 
 const joystick = $('joystick');
 const stick = $('stick');
@@ -284,15 +305,19 @@ function joyMove(e) {
   stick.style.transform = `translate(calc(-50% + ${dx * 32}px), calc(-50% + ${dy * 32}px))`;
 }
 joystick.addEventListener('pointerdown', (e) => {
-  if (active) return;
+  if (active || joy.active) return;
   joy.id = e.pointerId;
   joy.active = true;
   joystick.setPointerCapture(e.pointerId);
   joyMove(e);
 });
-joystick.addEventListener('pointermove', (e) => { if (joy.active) joyMove(e); });
-const joyEnd = () => {
+joystick.addEventListener('pointermove', (e) => {
+  if (joy.active && e.pointerId === joy.id) joyMove(e);
+});
+const joyEnd = (e) => {
+  if (e && (!joy.active || e.pointerId !== joy.id)) return;
   joy.active = false;
+  joy.id = null;
   joy.x = 0;
   joy.y = 0;
   stick.style.transform = 'translate(-50%,-50%)';
@@ -337,10 +362,23 @@ function toggleOverview(force) {
 }
 $('btn-overview').addEventListener('click', () => toggleOverview());
 
+function tryLandscapeFullscreen() {
+  if (!isTouch) return;
+  const root = document.documentElement;
+  if (!document.fullscreenElement && root.requestFullscreen) {
+    Promise.resolve(root.requestFullscreen({ navigationUI: 'hide' }))
+      .then(() => screen.orientation?.lock?.('landscape'))
+      .catch(() => { /* iOS Safari / 微信不支持时静默降级 */ });
+  } else if (screen.orientation?.lock) {
+    Promise.resolve(screen.orientation.lock('landscape')).catch(() => {});
+  }
+}
+
 const statsConsent = offerTrialStats($('start-btn'));
 function startRoam() {
-  if (statsConsent?.checked) beginVisit(document.body.classList.contains('touch'));
+  if (statsConsent?.checked) beginVisit(isTouch);
   started = true;
+  tryLandscapeFullscreen();
   canvas.focus();
   $('start-overlay').style.display = 'none';
 }
@@ -477,7 +515,7 @@ function tick() {
   const hint = $('hint');
   document.body.classList.toggle('nearby', !!nearest && !overview);
   if (nearest && started && !overview && (!active || active.id !== nearest.id)) {
-    hint.textContent = `空格 · 与${nearest.zh}交谈`;
+    hint.textContent = isTouch ? `轻点 · 与${nearest.zh}交谈` : `空格 · 与${nearest.zh}交谈`;
     hint.style.display = 'block';
     hint.onclick = () => openDialogue(nearest);
   } else {
@@ -506,7 +544,9 @@ function tick() {
   hall.update(t, 1 - (envTarget.glass - DAY.glass) * .9);
   for (const figure of figures.values()) figure.update(player.pos);
   const subject = active || autoWalk?.philosopher || nearest || socrates.data;
-  const objective = autoWalk ? `正在走向${subject.zh}　·　移动可取消` : '走近任意一位哲学家，按空格交谈';
+  const objective = autoWalk
+    ? `正在走向${subject.zh}　·　移动可取消`
+    : (isTouch ? '走近任意一位哲学家，轻点交谈' : '走近任意一位哲学家，按空格交谈');
   if ($('objective').textContent !== objective) $('objective').textContent = objective;
   if (overview) renderer.render(scene, camera);
   else cinema.draw(figures.get(subject.id).group.position);

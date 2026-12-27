@@ -1,0 +1,19 @@
+name: admin-checks
+on:
+  pull_request:
+    paths:
+      - 'philoagents-admin/**'
+      - 'philoagents-api/src/philoagents/infrastructure/trial_stats.py'
+      - '.github/workflows/admin.yml'
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --frozen --python 3.12 pytest -q
+        working-directory: philoagents-admin
+      - run: docker build -f philoagents-admin/Dockerfile -t philoagents-admin:ci .
+      - run: docker run --rm --network none philoagents-admin:ci /app/.venv/bin/python -c "from philoagents_admin.app import create_app; create_app()"

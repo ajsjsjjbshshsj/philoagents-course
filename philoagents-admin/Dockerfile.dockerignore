@@ -1,0 +1,12 @@
+**
+!philoagents-admin/src/philoagents_admin/*.py
+!philoagents-admin/pyproject.toml
+!philoagents-admin/uv.lock
+!philoagents-admin/web/package*.json
+!philoagents-admin/web/index.html
+!philoagents-admin/web/*.css
+!philoagents-admin/web/*.js
+!philoagents-ui/public/assets/portraits/*/*-calm.*
+!philoagents-api/src/philoagents/infrastructure/trial_stats.py
+philoagents-admin/src/philoagents_admin/preview.py
+philoagents-admin/src/philoagents_admin/seed_demo.py

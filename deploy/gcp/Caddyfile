@@ -23,3 +23,6 @@
         file_server
     }
 }
+
+# Optional private host, stored separately from game releases.
+import /config/philo-admin/*.caddy

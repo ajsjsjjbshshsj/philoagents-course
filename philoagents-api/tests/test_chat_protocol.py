@@ -131,7 +131,7 @@ def test_confirmation_fences_late_delivery_and_handles_pending(turns):
     assert not receipt.finish({"state": "saved"})
 
 
-@pytest.mark.parametrize("reason", ["timeout", "empty", "trial_budget"])
+@pytest.mark.parametrize("reason", ["exception", "timeout", "empty", "trial_budget"])
 @pytest.mark.parametrize("ws", [True, False])
 def test_notice_is_not_a_turn(api, turns, monkeypatch, ws, reason):
     client, msg, db = turns
@@ -141,6 +141,8 @@ def test_notice_is_not_a_turn(api, turns, monkeypatch, ws, reason):
             return "", {}
         if reason == "timeout":
             raise TimeoutError()
+        if reason == "exception":
+            raise RuntimeError("private upstream details")
         exc = RuntimeError("private upstream details")
         exc.body = {"error": {"code": "trial_budget"}}
         raise RuntimeError("wrapped") from exc

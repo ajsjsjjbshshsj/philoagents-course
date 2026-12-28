@@ -27,6 +27,20 @@ async function test() {
     });
     await page.addInitScript(() => {
       window.sent = 0;
+      Object.defineProperty(navigator, 'hardwareConcurrency', {value:8});
+      Object.defineProperty(navigator, 'deviceMemory', {value:8});
+      // Exercise the automatic path even if CI uses software WebGL.
+      const proto = WebGL2RenderingContext.prototype;
+      const getExtension = proto.getExtension;
+      proto.getExtension = function (name) {
+        return name === 'WEBGL_debug_renderer_info' ? null : getExtension.call(this, name);
+      };
+      const request = requestAnimationFrame.bind(window);
+      let offset = 0;
+      window.requestAnimationFrame = callback => request(t => {
+        if (window.slow) offset += 180;
+        callback(t + offset);
+      });
       window.WebSocket = class extends WebSocket {
         constructor(...args) {
           super(...args);
@@ -41,6 +55,12 @@ async function test() {
         send(frame) {
           if (JSON.parse(frame).message) {
             window.sent++;
+            if (window.drop === 'fallback') {
+              this.dispatchEvent(new MessageEvent('message', {data:JSON.stringify({
+                kind:'fallback', response:'', notice:'请稍后再问。', streaming:false,
+              })}));
+              return;
+            }
             if (window.drop === 'outbound') return this.close();
           }
           return super.send(frame);
@@ -59,6 +79,11 @@ async function test() {
       await page.waitForFunction(n => window.__philo3d.frames > n + 1, frame);
       assert.equal(await page.evaluate(() => window.__philo3d.quality), tier);
     }
+    await page.selectOption('#quality', 'auto');
+    await page.evaluate(() => { window.slow = true; });
+    await page.waitForFunction(() => window.__philo3d.quality === 'low');
+    await page.evaluate(() => { window.slow = false; });
+    assert.equal(await page.inputValue('#quality'), 'auto');
     const paused = await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', {value:true, configurable:true});
       document.dispatchEvent(new Event('visibilitychange'));
@@ -107,12 +132,38 @@ async function test() {
     await send('outbound');
     await page.getByText(/暂时无法确认是否保存/).waitFor();
     assert.equal(await input.inputValue(), text);
-    assert.equal(await input.isEditable(), false);
+    assert.equal(await input.isEditable(), true);
+    const revised = '我想改问勇气和诚实的关系。';
+    await input.fill(revised);
+    await page.keyboard.press('Escape');
+    async function visit(id) {
+      await page.click('#choose');
+      await page.click('#visitors button[data-person="' + id + '"]');
+      await input.waitFor();
+      assert.equal(await page.evaluate(() => window.__philo3d.activeId), id);
+    }
+    await visit('plato');
+    assert.equal(await input.inputValue(), '');
+    assert(!(await sage.innerText()).includes('确认是否保存'));
+    await page.click('.socrates .close-btn');
+    await visit('socrates');
+    assert.equal(await input.inputValue(), revised);
     offline = false;
     await page.getByRole('button', {name:'再确认', exact:true}).click();
     await page.getByText(/这句话没有保存/).waitFor();
+    assert.equal(receipts.length, 5);
     assert.equal(receipts[2], receipts[3]);
+    assert.equal(receipts[2], receipts[4]);
+    assert.equal(await input.inputValue(), revised);
     assert.equal(await page.evaluate(() => window.sent), 3);
+    await send('fallback');
+    await page.getByText(/临时提示/).waitFor();
+    assert.equal(await input.inputValue(), text);
+    assert.equal(await page.locator('.inscribe-toggle').isVisible(), false);
+    assert(await sage.isDisabled());
+    const box = await sage.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    assert.equal(await page.locator('.inscription').isVisible(), false);
     const count = await page.evaluate(async () => {
       const {token} = JSON.parse(localStorage.getItem('philoagents_session'));
       const history = await fetch('/chat-history/socrates', {headers:{Authorization:'Bearer ' + token}});

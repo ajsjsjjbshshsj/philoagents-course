@@ -16,7 +16,7 @@ export default class SocratesPortrait {
       <div class="socrates-frame">
         <div class="socrates-art"></div>
         <div class="socrates-talk">
-          <header><span>ΣΩΚΡΑΤΗΣ</span><button type="button" class="inscribe-toggle" hidden>刻石</button><button type="button" class="close-btn" aria-label="离开对话">×</button></header>
+          <header><span>柱廊对话</span><button type="button" class="inscribe-toggle" hidden>刻石</button><button type="button" class="close-btn" aria-label="离开对话">×</button></header>
           <h2>苏格拉底</h2>
           <div class="socrates-lines" aria-live="polite">
             <button type="button" class="player-line" title="点击对白刻入石板"></button>
@@ -64,7 +64,7 @@ export default class SocratesPortrait {
   open(input, id = 'socrates') {
     const person = portraitById.get(id);
     this.root.querySelector('h2').textContent = person.zh;
-    this.root.querySelector('header span').textContent = person.name;
+    this.root.querySelector('header span').textContent = '与' + person.zh + '对话';
     this.inputRow.prepend(input);
     this.setInputVisible(false);
     this.root.hidden = false;
@@ -81,7 +81,9 @@ export default class SocratesPortrait {
         };
         image.onerror = () => {
           image.hidden = true;
-          if (this.id === id && this.selected === emotion) this.showImage('calm');
+          if (this.id !== id || this.selected !== emotion) return;
+          const backup = emotion === 'calm' ? 'questioning' : 'calm';
+          if (!this.images.find(item => item.dataset.emotion === backup).hidden) this.change(backup);
         };
         image.dataset.emotion = emotion;
         art.append(image);
@@ -97,6 +99,11 @@ export default class SocratesPortrait {
     this.selected = selected;
     this.onEmotion?.(selected);
     const target = this.images.find(image => image.dataset.emotion === selected);
+    if (target.hidden) {
+      const backup = this.images.find(item => !item.hidden && item.naturalWidth);
+      if (backup) this.showImage(backup.dataset.emotion);
+      return;
+    }
     if (!target.src) target.src = portraitURL(selected, this.id);
     this.showImage(target.naturalWidth ? selected : 'calm');
   }

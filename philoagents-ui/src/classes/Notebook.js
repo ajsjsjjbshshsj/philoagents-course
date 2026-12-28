@@ -160,7 +160,7 @@ export class Notebook {
   }
 
   compose(text) {
-    if (this.portrait.inputRow.hidden || this.input.readOnly) {
+    if (this.portrait.inputRow.hidden || this.input.hasAttribute('data-pending')) {
       this.find('[role=status]').textContent = '等这一句说完，再接着聊。';
       return;
     }

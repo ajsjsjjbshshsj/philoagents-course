@@ -1,17 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { frameBudget, initialTier, ratioFor, renderLoop } from './quality.js';
+import { frameBudget, initialTier, ratioFor, renderLoop, softwareRenderer } from './quality.js';
 
 test('device defaults and manual override', () => {
   const fast = { hardwareConcurrency: 8, deviceMemory: 8 };
-  assert.equal(initialTier(1440, fast), 'high');
-  assert.equal(initialTier(1440, { hardwareConcurrency: 6 }), 'standard');
+  assert.equal(initialTier(1440, fast), 'standard');
+  assert.equal(initialTier(1440, { hardwareConcurrency: 6 }), 'mobile');
+  assert.equal(initialTier(1440, fast, 'auto', true), 'low');
+  assert.equal(initialTier(1440, fast, 'high', true), 'high');
+  assert.equal(softwareRenderer({getExtension: () => null}), false);
+  assert.equal(softwareRenderer({getExtension: () => ({}), getParameter: () => 'ANGLE (SwiftShader Device)'}), true);
+  assert.ok(ratioFor('low', 1920, 1080, 2, true) ** 2 * 1920 * 1080 <= 300001);
   assert.equal(initialTier(390, fast), 'mobile');
   assert.equal(initialTier(390, {}), 'low');
   assert.equal(initialTier(1440, fast, 'low'), 'low');
   assert.equal(initialTier(320, {}, 'high'), 'high');
   assert.equal(initialTier(390, fast, 'constructor'), 'mobile');
   assert.ok(ratioFor('low', 1920, 1080, 2) ** 2 * 1920 * 1080 <= 760001);
+});
+
+test('repeated stalls rapidly lower auto quality, even at less than one frame per second', () => {
+  const budget = frameBudget();
+  let tier = 'standard';
+  for (const t of [0, 1400, 2800]) tier = budget.sample(t, tier);
+  assert.equal(tier, 'standard');
+  assert.equal(budget.sample(4200, tier), 'mobile');
+  for (const t of [4350, 4500, 4650]) assert.equal(budget.sample(t, 'mobile'), 'mobile');
+  assert.equal(budget.sample(4800, 'mobile'), 'low');
 });
 
 test('two slow windows required, suspension resets the sample', () => {

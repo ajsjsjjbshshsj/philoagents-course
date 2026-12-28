@@ -1,14 +1,17 @@
+import asyncio
 import uuid
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any, AsyncGenerator, Union
+from weakref import WeakValueDictionary
 
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, RemoveMessage
 from langgraph.checkpoint.mongodb.aio import AsyncMongoDBSaver
 from loguru import logger
 from opik.integrations.langchain import OpikTracer
 
 from philoagents.application.conversation_service.workflow.graph import (
     create_workflow_graph,
+    graph as draft_graph,
 )
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.config import settings
@@ -70,11 +73,47 @@ def _thread_config(thread_id: str, companion_id: str | None = None) -> dict:
     return config
 
 
-async def _turn_input(graph, config, philosopher_id, messages):
+_turn_locks = WeakValueDictionary()
+
+
+@asynccontextmanager
+async def _draft(graph, config, philosopher_id, messages):
+    # Serialize HTTP and streaming turns from the same player and speaker within
+    # this worker. Other conversations don't have to wait for their model call.
+    thread = config["configurable"]["thread_id"]
+    async with _turn_locks.setdefault(thread, asyncio.Lock()):
+        previous = (await graph.aget_state(config)).values
+        history = list(previous.get("messages", []))
+        if philosopher_id in PORTRAITS:
+            # An older checkpoint can end in unanswered questions or tool calls.
+            while history and not _answer(history[-1]):
+                history.pop()
+        state = {**previous, "messages": history}
+        turn = _turn_input(state, philosopher_id, messages)
+        yield previous, {**state, **turn, "messages": history + turn["messages"]}
+
+
+def _answer(message) -> bool:
+    return isinstance(message, AIMessage) and not message.tool_calls and bool(message.content.strip())
+
+
+async def _commit(graph, config, previous, result):
+    # Run every node without a saver, then publish a single completed state.
+    # add_messages merges by ID, so explicitly remove entries pruned by summary.
+    if not result or not result.get("messages") or not _answer(result["messages"][-1]):
+        raise ValueError("Missing model response")
+    kept = {m.id for m in result["messages"]}
+    removed = [RemoveMessage(id=m.id) for m in previous.get("messages", []) if m.id not in kept]
+    await graph.aupdate_state(
+        config, {**result, "messages": removed + result["messages"]},
+        as_node="summarize_conversation_node",
+    )
+
+
+def _turn_input(previous, philosopher_id, messages):
     formatted = __format_messages(messages)
     if philosopher_id in PORTRAITS and len(formatted) == 1 and isinstance(formatted[0], HumanMessage):
-        previous = await graph.aget_state(config)
-        if not previous.values.get("messages") and not previous.values.get("summary"):
+        if not previous.get("messages") and not previous.get("summary"):
             # The UI plays the stored opening without a generation. Seed the first real
             # model request with the same assistant line, including after a memory reset.
             return {
@@ -128,20 +167,22 @@ async def get_response(
             companion_id if philosopher_id in PORTRAITS else None,
         )
 
-        output_state = await graph.ainvoke(
-            input={
-                **await _turn_input(graph, config, philosopher_id, messages),
-                "philosopher_id": philosopher_id,
-                "philosopher_name": philosopher_name,
-                "philosopher_perspective": philosopher_perspective,
-                "philosopher_style": philosopher_style,
-                "philosopher_context": philosopher_context,
-            },
-            config=config,
-        )
+        async with _draft(graph, config, philosopher_id, messages) as (previous, draft):
+            output_state = await draft_graph.ainvoke(
+                input={
+                    **draft,
+                    "philosopher_id": philosopher_id,
+                    "philosopher_name": philosopher_name,
+                    "philosopher_perspective": philosopher_perspective,
+                    "philosopher_style": philosopher_style,
+                    "philosopher_context": philosopher_context,
+                },
+                config=config,
+            )
 
-        last_message = output_state["messages"][-1]
-        return last_message.content, PhilosopherState(**output_state)
+            await _commit(graph, config, previous, output_state)
+            last_message = output_state["messages"][-1]
+            return last_message.content, PhilosopherState(**output_state)
     except Exception as e:
         raise RuntimeError(f"Error running conversation workflow: {str(e)}") from e
 
@@ -182,36 +223,41 @@ async def get_streaming_response(
             companion_id if philosopher_id in PORTRAITS else None,
         )
 
-        dialogue = DialogueStream() if philosopher_id in PORTRAITS else None
-        async for mode, chunk in graph.astream(
-            input={
-                **await _turn_input(graph, config, philosopher_id, messages),
-                "philosopher_id": philosopher_id,
-                "philosopher_name": philosopher_name,
-                "philosopher_perspective": philosopher_perspective,
-                "philosopher_style": philosopher_style,
-                "philosopher_context": philosopher_context,
-            },
-            config=config,
-            stream_mode=["messages", "updates"],
-        ):
-            if mode == "updates":
-                update = chunk.get("conversation_node") or {}
-                if dialogue and update:
-                    if "turn_index" in update and not dialogue.started:
-                        yield update["messages"].content
-                    dialogue = DialogueStream()
-                if turn_meta is not None and "turn_index" in update:
-                    turn_meta.update(turn_index=update["turn_index"], emotion=update["emotion"])
-                continue
-            if chunk[1]["langgraph_node"] == "conversation_node" and isinstance(
-                chunk[0], AIMessageChunk
+        async with _draft(graph, config, philosopher_id, messages) as (previous, draft):
+            dialogue = DialogueStream() if philosopher_id in PORTRAITS else None
+            output_state = None
+            async for mode, chunk in draft_graph.astream(
+                input={
+                    **draft,
+                    "philosopher_id": philosopher_id,
+                    "philosopher_name": philosopher_name,
+                    "philosopher_perspective": philosopher_perspective,
+                    "philosopher_style": philosopher_style,
+                    "philosopher_context": philosopher_context,
+                },
+                config=config,
+                stream_mode=["messages", "updates", "values"],
             ):
-                token = chunk[0].content
-                visible = dialogue.feed(token) if dialogue else token
-                if visible:
-                    yield visible
-
+                if mode == "values":
+                    output_state = chunk
+                    continue
+                if mode == "updates":
+                    update = chunk.get("conversation_node") or {}
+                    if dialogue and update:
+                        if "turn_index" in update and not dialogue.started:
+                            yield update["messages"].content
+                        dialogue = DialogueStream()
+                    if turn_meta is not None and "turn_index" in update:
+                        turn_meta.update(turn_index=update["turn_index"], emotion=update["emotion"])
+                    continue
+                if chunk[1]["langgraph_node"] == "conversation_node" and isinstance(
+                    chunk[0], AIMessageChunk
+                ):
+                    token = chunk[0].content
+                    visible = dialogue.feed(token) if dialogue else token
+                    if visible:
+                        yield visible
+            await _commit(graph, config, previous, output_state)
     except Exception as e:
         raise RuntimeError(
             f"Error running streaming conversation workflow: {str(e)}"

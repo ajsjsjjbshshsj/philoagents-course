@@ -45,6 +45,20 @@ class DialogueManager {
       if (this.scene.input?.keyboard) this.setupKeyboardListeners();
       this.createChineseInput();
       this.history = createHistoryPanel(this.scene, this.inlineHistory ? this.portrait.root : null);
+      if (this.inlineHistory) {
+        // Handle the top panel before input, portrait or roaming Escape handlers.
+        const dismiss = event => {
+          if (event.key !== 'Escape' || event.isComposing || this.portrait.root.hidden ||
+              document.querySelector('.inscription[open]')) return;
+          if (this.book.panel.open) this.book.panel.close();
+          else if (this.history.isOpen()) this.history.hide();
+          else return;
+          event.preventDefault();
+          event.stopPropagation();
+        };
+        window.addEventListener('keydown', dismiss, true);
+        this.scene.events?.once('shutdown', () => window.removeEventListener('keydown', dismiss, true));
+      }
       this.hasSetupListeners = true;
     }
 
@@ -102,6 +116,10 @@ class DialogueManager {
     this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription, this.onEmotion, sendCurrent);
 
     if (this.inlineHistory) this.book = new Notebook(this.portrait, input);
+    input.addEventListener('input', () => {
+      const pending = this.pendingTurn();
+      if (pending && this.isTyping) pending.draft = input.value;
+    });
     input.addEventListener('compositionstart', () => {
       composing = true;
     });
@@ -153,6 +171,7 @@ class DialogueManager {
   
   async submitMessage(message) {
     if (!this.isTyping || this.isStreaming || !message.trim()) return;
+    if (this.inlineHistory) this.history.hide();
     this.currentMessage = message;
     this.isTyping = false;
     this.portrait.setInputVisible(false);
@@ -212,7 +231,7 @@ class DialogueManager {
     show(check ? '正在确认这句话有没有保存…' : '…');
     const sentAt = performance.now();
     let firstMs;
-    let draft = turn.message;
+    let draft = turn.draft ?? turn.message;
     let unresolved = true;
     let stream = '';
     try {
@@ -228,7 +247,7 @@ class DialogueManager {
       const kind = classify(result);
       unresolved = kind === 'unknown' || kind === 'pending';
       if (kind === 'saved') {
-        draft = '';
+        if (draft === turn.message) draft = '';
         track('reply', npc.id, result.recovered ? undefined : firstMs);
         show(result.response);
         if (result.recovered && this.book?.key) this.book.load();
@@ -242,7 +261,7 @@ class DialogueManager {
         } else if (kind === 'unsaved') {
           show('这句话没有保存。已保留原文，你可以修改后再发送。');
         } else {
-          show('暂时无法确认是否保存。原话已保留，联网后点「再确认」即可核对。');
+          show('暂时无法确认是否保存。你可以先修改草稿，点「再确认」只核对原话，不会重发。');
         }
       }
     } finally {
@@ -258,7 +277,7 @@ class DialogueManager {
   enableInput(draft = '', checkOnly = false) {
     this.isTyping = true;
     this.chatInput.value = draft;
-    this.chatInput.readOnly = checkOnly;
+    this.chatInput.toggleAttribute('data-pending', checkOnly);
     this.portrait.sendBtn.textContent = checkOnly ? '再确认' : '发送';
     this.chatInput.style.display = 'block';
     this.portrait.setInputVisible(true);
@@ -278,7 +297,7 @@ class DialogueManager {
   restartTypingPrompt() {
     const pending = this.pendingTurn();
     if (pending) {
-      this.enableInput(pending.message, true);
+      this.enableInput(pending.draft ?? pending.message, true);
       return;
     }
     this.currentMessage = '';
@@ -324,7 +343,7 @@ class DialogueManager {
     this.dialogueId++;
 
     this.activePhilosopher = philosopher;
-    this.chatInput.readOnly = false;
+    this.chatInput.removeAttribute('data-pending');
     this.portrait.sendBtn.textContent = '发送';
     if (this.usesPortrait(philosopher)) {
       this.scene.player?.body?.setVelocity(0);

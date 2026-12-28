@@ -3,36 +3,57 @@ export const profiles = {
   high: { fps: 60, ratio: 2, pixels: 3700000, post: true, focus: true },
   standard: { fps: 60, ratio: 1.5, pixels: 2100000, post: true, focus: false },
   mobile: { fps: 30, ratio: 1.25, pixels: 1250000, post: false },
-  low: { fps: 30, ratio: 1, pixels: 760000, post: false },
+  low: { fps: 30, ratio: 1, pixels: 520000, post: false },
 };
 
-export function initialTier(width, device, requested) {
+// Only use this signal locally. A VM can report a large CPU count without a GPU.
+export function softwareRenderer(gl) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return !!info && /swiftshader|llvmpipe|softpipe|software|basic render driver|lavapipe/i
+    .test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+}
+
+export function initialTier(width, device, requested, software = false) {
   if (Object.hasOwn(profiles, requested)) return requested;
+  if (software || device.connection?.saveData) return 'low';
   const cpu = device.hardwareConcurrency || 4;
   const memory = device.deviceMemory;
   const small = width <= 760 || device.maxTouchPoints > 0 && width < 1050;
   if (cpu <= 2 || memory <= 2 || (small && (cpu <= 4 || memory <= 4))) return 'low';
-  if (small || cpu <= 4 || memory <= 4) return 'mobile';
-  return cpu >= 8 && memory >= 8 ? 'high' : 'standard';
+  if (small || cpu < 8 || memory <= 4) return 'mobile';
+  return 'standard';
 }
 
-export function ratioFor(tier, width, height, dpr) {
+export function ratioFor(tier, width, height, dpr, software = false) {
   const profile = profiles[tier];
-  return Math.min(dpr || 1, profile.ratio, Math.sqrt(profile.pixels / Math.max(1, width * height)));
+  const pixels = software ? Math.min(profile.pixels, tier === 'low' ? 300000 : 760000) : profile.pixels;
+  return Math.min(dpr || 1, profile.ratio, Math.sqrt(pixels / Math.max(1, width * height)));
 }
 
 // Only downgrade in automatic mode. Two sustained slow windows avoid oscillation.
 export function frameBudget() {
-  let start, last, frames, slow;
+  let start, last, frames, slow, stalls;
+  function lower(tier) {
+    reset();
+    return { high: 'standard', standard: 'mobile', mobile: 'low', low: 'low' }[tier];
+  }
   function reset() {
     start = last = undefined;
-    frames = slow = 0;
+    frames = slow = stalls = 0;
   }
   reset();
   return {
     reset,
     sample(now, tier) {
-      if (last !== undefined && (now - last >= 1000 || now < last)) reset();
+      const gap = now - last;
+      // Ignore an isolated suspension, but do not discard every frame of a
+      // very slow renderer. Visibility and modal transitions reset explicitly.
+      stalls = gap >= 120 ? stalls + 1 : 0;
+      if (stalls >= 3) return lower(tier);
+      if (gap >= 1000 || gap < 0) {
+        start = undefined;
+        slow = frames = 0;
+      }
       last = now;
       if (start === undefined) start = now;
       else frames++;
@@ -40,9 +61,7 @@ export function frameBudget() {
       slow = now - start > frames * 1350 / profiles[tier].fps ? slow + 1 : 0;
       start = now;
       frames = 0;
-      if (slow < 2) return tier;
-      reset();
-      return { high: 'standard', standard: 'mobile', mobile: 'low', low: 'low' }[tier];
+      return slow < 2 ? tier : lower(tier);
     },
   };
 }

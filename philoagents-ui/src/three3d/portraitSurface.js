@@ -19,7 +19,7 @@ function layer() {
 
 // Composite in one plane. All three depths share the same arched edge,
 // and only the cutout changes during the P0 expression fade.
-export function portraitSurface(renderer, id) {
+export function portraitSurface(id) {
   const layered = id === 'socrates';
   const uniforms = {
     plainPhoto: { value: true },
@@ -104,7 +104,7 @@ export function portraitSurface(renderer, id) {
   async function load(path, color = false) {
     const texture = await loader.loadAsync(path);
     if (color) texture.colorSpace = THREE.SRGBColorSpace;
-    renderer.initTexture(texture);
+    // Let Three upload only visible textures when the scene is drawn.
     return texture;
   }
   let requested = 'calm';

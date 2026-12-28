@@ -1,5 +1,7 @@
 """These local notices are never model messages or turns."""
 
+from philoagents.domain.readings import READINGS, UnsupportedAnswer
+
 # Per-character pause and closing lines. The UI adds a separate status label.
 LINES = {
     "socrates": ("朋友，容我再想一想。稍后我们接着问。", "朋友，今天就问到这里。"),
@@ -20,12 +22,17 @@ LINES = {
 def temporary_reply(speaker, reason):
     pause, closing = LINES.get(speaker, ("容我想一想，稍后再谈。", "今天就谈到这里。"))
     notice = closing + "请在北京时间零点后再来。" if reason == "trial_budget" else pause
+    if reason == "unconfirmed_source" and speaker in READINGS:
+        note = READINGS[speaker]
+        notice = f"本轮回答未能核实，未保存。编者导读（{note.reference}）\n{note.summary}"
     return {"kind": "fallback", "reason": reason, "notice": notice, "response": ""}
 
 
 def failure_reason(error):
     """LangGraph and the OpenAI client may wrap the metered transport error."""
     while error is not None:
+        if isinstance(error, UnsupportedAnswer):
+            return "unconfirmed_source"
         body = getattr(error, "body", None)
         if isinstance(body, dict):
             detail = body.get("error", body)

@@ -17,7 +17,7 @@ from philoagents.application.conversation_service.workflow.chains import (
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.application.conversation_service.workflow.tools import get_tools
 from philoagents.application.rag.english import context
-from philoagents.application.rag.readings import reading_for
+from philoagents.domain.readings import check_reading, reading_for
 from philoagents.config import settings
 from philoagents.infrastructure import companions
 from philoagents.domain.cast import GUESTS, PORTRAITS
@@ -61,6 +61,7 @@ def get_retriever_node() -> ToolNode:
 async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     summary = state.get("summary", "")
     messages = state["messages"]
+    latest = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
     speaker = state.get("philosopher_id", "")
     portrait = speaker in PORTRAITS or state["philosopher_name"] == "Socrates"
     facts = state["philosopher_context"]
@@ -85,25 +86,23 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
 
     directives = turn_directive(state)
     identity = (config or {}).get("configurable", {}).get("companion_id")
-    if portrait and identity:
-        latest = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
-        if latest is not None:
-            if independent(latest.content):
-                # A prompt-only cut: retain the latest question and its current tool calls.
-                start = next(i for i, m in enumerate(messages) if m is latest)
-                messages = messages[start:]
-                summary = ""
-            personal = await asyncio.to_thread(companions.directives, identity, latest.content)
-            directives.append(SystemMessage(content=brevity(latest.content)))
-            for item in personal:
-                if isinstance(item, HumanMessage):
-                    # Player data stays at user privilege, after stale dialogue. Replace only
-                    # the prompt copy, leaving history, tool results and checkpoints intact.
-                    current = latest.model_copy(update={
-                        "content": f"{item.content}\n【本轮发言】{latest.content}"
-                    })
-                    messages = [current if m is latest else m for m in messages]
-            directives = [m for m in personal if isinstance(m, SystemMessage)] + directives
+    if portrait and identity and latest is not None:
+        if independent(latest.content):
+            # A prompt-only cut: retain the latest question and its current tool calls.
+            start = next(i for i, m in enumerate(messages) if m is latest)
+            messages = messages[start:]
+            summary = ""
+        personal = await asyncio.to_thread(companions.directives, identity, latest.content)
+        directives.append(SystemMessage(content=brevity(latest.content)))
+        for item in personal:
+            if isinstance(item, HumanMessage):
+                # Player data stays at user privilege, after stale dialogue. Replace only
+                # the prompt copy, leaving history, tool results and checkpoints intact.
+                current = latest.model_copy(update={
+                    "content": f"{item.content}\n【本轮发言】{latest.content}"
+                })
+                messages = [current if m is latest else m for m in messages]
+        directives = [m for m in personal if isinstance(m, SystemMessage)] + directives
     with measure("model"):
         response = await conversation_chain.ainvoke(
             {
@@ -129,6 +128,8 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         body, emotion = visible_reply(response.content)
         if not body.strip():
             raise ValueError("Missing visible dialogue")
+        if latest is not None:
+            check_reading(speaker, latest.content, body)
         response = response.model_copy(update={
             "content": body,
             "response_metadata": {**response.response_metadata, "emotion": emotion},

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from urllib.parse import urlsplit
 
-from philoagents.application.rag.readings import READINGS
+from philoagents.domain.readings import READINGS
 
 _PUBLIC_HOSTS = {urlsplit(note.url).netloc for note in READINGS.values()}
 

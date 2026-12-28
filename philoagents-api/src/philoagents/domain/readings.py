@@ -8,6 +8,8 @@ sample answers belong here.
 import re
 from dataclasses import dataclass
 
+from philoagents.domain.dialogue_style import asks_for_source
+
 
 @dataclass(frozen=True)
 class Reading:
@@ -22,7 +24,7 @@ READINGS = {
         r"神谕|德尔斐|自知无知|自知其无知|(?=.*无知)(?=.*智慧)|\bdelphi\b",
         "柏拉图《申辩篇》20e–23b",
         "https://classics.mit.edu/Plato/apology.html",
-        "柏拉图记述凯勒丰请问神谕。苏格拉底走访自认明智的人，发现自己略胜之处在于不把不知道的事当成知道。",
+        "据柏拉图记述，神谕只说无人比苏格拉底更有智慧。苏格拉底走访自认明智的人后，自己推断他的长处在于不把不知道的事当成知道。这是他的解释。",
     ),
     "plato": Reading(
         r"洞穴寓言|洞喻|(?=.*洞穴)(?=.*[影囚锁光])|allegory of the cave",
@@ -76,7 +78,7 @@ READINGS = {
         r"零和(?:游戏|博弈)|混合策略|纯策略|鞍点|极小极大|极大极小|混合战略|猜硬币|mixed strateg|zero.sum|saddle point|minimax",
         "Y. Narahari《博弈论》讲义第10章，两人零和博弈",
         "https://gtl.csa.iisc.ac.in/gametheory/ln/ncp10-zerosum.pdf",
-        "在有限双人零和矩阵博弈中，有鞍点就有纯策略均衡。没有鞍点时，双方不能都固定出招而形成均衡。例如配硬币时，固定选择会被针对，等概率混合可保住博弈值。极小极大定理允许混合，未要求每局都随机。",
+        "有限双人零和博弈有鞍点时存在纯策略均衡。没有鞍点时，双方都固定出招无法形成均衡。按收益矩阵选择适当的混合策略，可避免对手针对固定出招。最优概率取决于具体收益，通常并不相等。",
     ),
     "kant": Reading(
         r"绝对命令|定言命令|普遍法则|普遍立法|假承诺|虚假承诺|categorical imperative|universal law",
@@ -98,3 +100,36 @@ def reading_for(speaker, question):
     if note and re.search(note.topic, question[:512], re.I | re.S):
         return note
     return None
+
+
+class UnsupportedAnswer(ValueError):
+    """Use an explicitly labelled reading notice instead of committing this draft."""
+
+
+def check_reading(speaker, question, body):
+    """Narrow checks for known contradictions and broken drafts, not a truth scorer."""
+    if not reading_for(speaker, question):
+        return
+    if re.search(r"[\u4e00-\u9fff]_[a-z]+[\u4e00-\u9fff]", body, re.I):
+        raise UnsupportedAnswer
+    if asks_for_source(question) and re.search(r"^[^。！？?]*[？?]", body) and not re.search(
+        r"《|第.{1,6}[篇章节]|讲义|百科|出处|无法确认|不能确定|chapter|section", body, re.I
+    ):
+        raise UnsupportedAnswer
+    if speaker == "socrates" and re.search(r"神谕(?:直接|明确)?(?:命令|叫|要求|嘱咐)我.{0,12}(?:知|懂)", body):
+        raise UnsupportedAnswer
+    if speaker != "von-neumann":
+        return
+    # A distribution can be specified in a particular game. Reject generic
+    # prescriptions, while allowing counterexamples and qualified claims.
+    for claim in re.split(r"[。！？\n]", body):
+        if re.search(r"不一定|不必|未必|并非|不保证|不总是|未要求|不见得|不意味着|不能保证|并不|不等于", claim):
+            continue
+        if re.search(r"(?:唯有|只有|必须|只能)(?:采用)?(?:随机|混合)", claim) and not re.search(
+            r"没有鞍点|无鞍点|不存在鞍点|硬币|猜拳|石头剪刀布", claim + question
+        ):
+            raise UnsupportedAnswer
+        if re.search(r"(?:等概率|均匀|各半).{0,12}(?:保住|保证|确保|最优|均衡)", claim) and not re.search(
+            r"硬币|猜拳|石头剪刀布|特例|特定|对称收益", claim + question
+        ):
+            raise UnsupportedAnswer

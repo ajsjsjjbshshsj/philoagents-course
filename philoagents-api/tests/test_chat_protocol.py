@@ -17,6 +17,13 @@ def api(monkeypatch):
     return api
 
 
+def test_health_reports_only_public_commit(api, monkeypatch):
+    monkeypatch.setenv("GAME_REVISION", "invalid value")
+    assert "revision" not in api.health()
+    monkeypatch.setenv("GAME_REVISION", "a" * 40)
+    assert api.health()["revision"] == "a" * 40
+
+
 def test_ws_and_http(api, monkeypatch):
     docs = []
 
@@ -215,7 +222,9 @@ def test_source_labels_belong_to_saved_turn_and_recovery(api, turns, monkeypatch
             result = socket.receive_json()
     else:
         result = client.post("/chat", json=msg).json()
-    expected = [{"reference": "Apology — Delphi", "passage": "a" * 24}]
+    import hashlib
+    expected = [{"reference": "Apology — Delphi", "passage": "a" * 24,
+                 "textSHA256": hashlib.sha256(b"passage text").hexdigest()}]
     assert result["sources"] == expected
     assert result["timing"]["model_calls"] == 1
     assert result["timing"]["lookup_ms"] >= 0

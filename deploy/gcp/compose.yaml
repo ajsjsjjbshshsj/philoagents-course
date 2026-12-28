@@ -46,6 +46,7 @@ services:
       TRIAL_BUDGET_REQUIRED: "true"
       TRIAL_BUDGET_DB: /ledger/daily.sqlite
       ANALYTICS_ENABLED: "false"
+      GAME_REVISION: "local"
       MONGO_DB_NAME: philoagents
       EMBEDDING_PROVIDER: siliconflow
       EMBEDDING_TIMEOUT_SECONDS: "1.5"

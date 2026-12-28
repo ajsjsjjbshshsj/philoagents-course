@@ -21,7 +21,9 @@ from philoagents.domain.readings import check_reading, reading_for
 from philoagents.config import settings
 from philoagents.infrastructure import companions
 from philoagents.domain.cast import GUESTS, PORTRAITS
-from philoagents.domain.dialogue_style import brevity, independent
+from philoagents.domain.dialogue_style import (
+    RECALL_CUE, asks_for_source, brevity, independent, standalone_source_question,
+)
 from philoagents.domain.emotion import DIALOGUE_START, EMOTIONS, visible_reply
 
 
@@ -64,6 +66,8 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     latest = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
     speaker = state.get("philosopher_id", "")
     portrait = speaker in PORTRAITS or state["philosopher_name"] == "Socrates"
+    source_question = (portrait and latest is not None and asks_for_source(latest.content)
+                       and not RECALL_CUE.search(latest.content))
     facts = state["philosopher_context"]
     # One proactive lookup, then at most one agent-chosen lookup per player turn.
     if portrait and isinstance(messages[-1], HumanMessage):
@@ -75,10 +79,12 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                     evidence.add_reading(speaker, note)
         facts = await asyncio.to_thread(context, speaker, question) or facts
         if note:
-            facts = f"【编者导读】{note.reference}\n{note.summary}\n\n{facts}"
+            facts = f"{facts}\n\n【编者导读】{note.reference}\n{note.summary}".strip()
     if portrait and isinstance(messages[-1], ToolMessage):
         facts = state.get("initial_lookup") or facts
         conversation_chain = get_philosopher_response_chain(with_tools=False)
+    elif source_question and facts:
+        conversation_chain = get_philosopher_response_chain(for_sources=True)
     else:
         conversation_chain = get_philosopher_response_chain()
     if portrait:
@@ -86,14 +92,20 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
 
     directives = turn_directive(state)
     identity = (config or {}).get("configurable", {}).get("companion_id")
-    if portrait and identity and latest is not None:
+    if source_question and standalone_source_question(latest.content):
+        # Keep the stored conversation intact. Opening questions, personal
+        # notes and prior role-play can otherwise steer the factual answer.
+        messages = messages[next(i for i, m in enumerate(messages) if m is latest):]
+        summary = ""
+    elif portrait and identity and latest is not None:
         if independent(latest.content):
             # A prompt-only cut: retain the latest question and its current tool calls.
             start = next(i for i, m in enumerate(messages) if m is latest)
             messages = messages[start:]
             summary = ""
         personal = await asyncio.to_thread(companions.directives, identity, latest.content)
-        directives.append(SystemMessage(content=brevity(latest.content)))
+        if not source_question:
+            directives.append(SystemMessage(content=brevity(latest.content)))
         for item in personal:
             if isinstance(item, HumanMessage):
                 # Player data stays at user privilege, after stale dialogue. Replace only
@@ -103,6 +115,14 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                 })
                 messages = [current if m is latest else m for m in messages]
         directives = [m for m in personal if isinstance(m, SystemMessage)] + directives
+    if source_question:
+        directives.append(SystemMessage(content=(
+            brevity(latest.content)
+            + "先讲问题的直接答案与理由，再点明具体书名。只讲足以回答的内容，随后停止。"
+            "用自己的口吻，不要以第三人称介绍自己。区分记述者说了什么和自己从中推断了什么。"
+            "编者导读如切题，优先依据它列出的事实和限制条件。原文与解读的作者须分清。"
+            "别把单个例子的数字、概率或实验现象推广为一般规律。缺依据就指出缺哪一点。"
+        )))
     with measure("model"):
         response = await conversation_chain.ainvoke(
             {

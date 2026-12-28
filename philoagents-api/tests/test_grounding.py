@@ -1,5 +1,5 @@
 import asyncio
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -132,3 +132,34 @@ def test_rejected_model_tokens_never_reach_the_wire_or_checkpoint(monkeypatch):
         assert len([m for m in result["messages"] if m.type == "human"]) == 1
 
     asyncio.run(exercise())
+
+
+def test_sourced_question_drops_opening_but_followup_keeps_context(monkeypatch):
+    from philoagents.application.conversation_service.workflow import chains
+
+    from langchain_core.runnables import RunnableLambda
+    model = AsyncMock()
+    model.ainvoke.return_value = AIMessage(content="《资本论》讨论剩余劳动。<calm>")
+    factory = Mock()
+    factory.bind.return_value = RunnableLambda(model.ainvoke)
+    monkeypatch.setattr(chains, "get_chat_model", lambda: factory)
+    monkeypatch.setattr(nodes, "context", lambda *_: "English passage")
+    opening = AIMessage(content="无关的开场白")
+    question = HumanMessage(content="资本家怎样获得剩余价值？请说明依据的作品。")
+    state = dict(philosopher_id="marx", philosopher_name="Karl Marx", philosopher_context="",
+                 philosopher_style="直率", philosopher_perspective="劳动", summary="旧摘要",
+                 messages=[opening, question])
+    private = Mock(return_value=[])
+    monkeypatch.setattr(nodes.companions, "directives", private)
+    config = {"configurable": {"companion_id": "private"}}
+    asyncio.run(nodes.conversation_node(state, config))
+    factory.bind.assert_called_once_with(temperature=0.15)
+    prompt = model.ainvoke.call_args.args[0].to_string()
+    assert "无关的开场白" not in prompt and "旧摘要" not in prompt
+    assert "剩余劳动" in prompt and "English passage" in prompt and question.content in prompt
+    assert state["messages"] == [opening, question] and state["summary"] == "旧摘要"
+    private.assert_not_called()
+    state["messages"].extend([AIMessage(content="前一个回复"), HumanMessage(content="刚才这句的出处呢？")])
+    asyncio.run(nodes.conversation_node(state, config))
+    assert "前一个回复" in model.ainvoke.call_args.args[0].to_string()
+    private.assert_called_once()

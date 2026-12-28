@@ -13,6 +13,7 @@ from philoagents.application.conversation_service.turn_evidence import measure
 from philoagents.application.rag.siliconflow import hosted
 from philoagents.config import settings
 from philoagents.domain.cast import PORTRAITS
+from philoagents.domain.dialogue_style import asks_for_source
 from philoagents.infrastructure.mongo.database import get_database
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -112,6 +113,8 @@ _ALIASES = {
         "孝道": "filial piety",
         "刑罚": "punishments",
         "知耻": "sense of shame",
+        "德行": "virtue",
+        "礼治": "rules of propriety",
     },
     "newton": {
         "反射角": "angle of reflexion",
@@ -164,6 +167,9 @@ _ALIASES = {
 # Related concepts receive less weight than direct translations. Require both
 # sides of a comparison when expanding a broad everyday term.
 _RELATED = {
+    "confucius": [
+        (r"(?=.*(?:知耻|羞耻|有耻))(?=.*(?:德|礼|治理))", "punishments"),
+    ],
     "nietzsche": [(r"爱(?:上|着)?(?:自己|我)?的?命运", "amor fati")],
     "newton": [(r"(?=.*反射)(?=.*角)", "angle of reflexion")],
     "keynes": [
@@ -195,9 +201,24 @@ def _select(rows, scores):
     return [first, second]
 
 
+def subject_query(query):
+    """Do not embed a trailing request for reference formatting as the subject."""
+    query = query.strip()
+    parts = re.split(r"(?<=[?？。!！])\s*", query, maxsplit=1)
+    if len(parts) == 2 and len(parts[0]) >= 6 and asks_for_source(parts[1]):
+        if re.match(
+            r"^(?:还?请|并请|并|麻烦)?(?:简短|简要|顺便|附上)?(?:说明|注明|标明|给出|列出|附上|引用)"
+            r"|^(?:please )?(?:cite|name|give) ", parts[1], re.I
+        ) and not re.search(
+            r"[《「?？]", parts[1]
+        ):
+            return parts[0]
+    return query
+
+
 def search(speaker, query):
     """Dense cross-language retrieval over this speaker only."""
-    query = query.strip()
+    query = subject_query(query)
     if speaker not in _index or not query or _SMALL_TALK.fullmatch(query):
         return []
     rows, matrix = _index[speaker]
@@ -212,10 +233,13 @@ def search(speaker, query):
         term for alias, term in _ALIASES.get(speaker, {}).items() if alias in query
     ]
     if terms:
-        match = re.compile(r"\b(?:" + "|".join(map(re.escape, terms)) + r")s?\b", re.I)
+        match = re.compile(r"\b(" + "|".join(map(re.escape, terms)) + r")s?\b", re.I)
         for i, row in enumerate(rows):
-            if match.search(row["text"]):
-                scores[i] += 0.12
+            # A book title alone is weaker than a passage containing several
+            # requested concepts. Repetitions of one term never stack.
+            hits = {word.casefold() for word in match.findall(row["text"])}
+            if hits:
+                scores[i] += 0.12 + 0.06 * min(2, len(hits) - 1)
     for pattern, term in _RELATED.get(speaker, ()):
         if re.search(pattern, query):
             for i, row in enumerate(rows):

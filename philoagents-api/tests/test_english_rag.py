@@ -202,3 +202,18 @@ def test_topic_matches_do_not_depend_on_primary_status(monkeypatch):
     monkeypatch.setattr(english, "encode", lambda _: np.array([[0.49, 0.54]]))
     assert english.search("nietzsche", "苦行有什么意义？")[0][0] == docs[0]
     assert english.search("nietzsche", "有什么意义？")[0][0] == docs[1]
+
+
+def test_concept_coverage_beats_repeated_title_and_formatting(monkeypatch):
+    docs = [
+        row("1", "confucius", "Analects. Analects. Trustworthiness in the Analects."),
+        row("2", "confucius", "Punishments, virtue and a sense of shame."),
+    ]
+    monkeypatch.setattr(english, "_index", {"confucius": (docs, np.eye(2))})
+    encoder = Mock(return_value=np.array([[0.56, 0.49]]))
+    monkeypatch.setattr(english, "encode", encoder)
+    question = "《论语》中德行与知耻有何关系？"
+    assert english.search("confucius", question + "请简短说明依据的作品。")[0][0] == docs[1]
+    encoder.assert_called_once_with([question])
+    for followup in ("请比较孔子和孟子的原文。", "请说说《孟子》的出处。", "请引用哪个篇章？"):
+        assert english.subject_query(question + followup) == question + followup

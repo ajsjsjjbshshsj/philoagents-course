@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import os
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
@@ -99,7 +101,11 @@ if _origins:
 @app.get("/health")
 def health():
     # Liveness stays green when optional retrieval is temporarily unavailable.
-    return {"status": "ok", **status()}
+    result = {"status": "ok", **status()}
+    revision = os.environ.get("GAME_REVISION", "")
+    if re.fullmatch("[a-f0-9]{40}", revision):
+        result["revision"] = revision
+    return result
 
 
 class ChatMessage(BaseModel):

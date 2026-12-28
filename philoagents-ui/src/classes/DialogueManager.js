@@ -1,3 +1,4 @@
+import { Notebook } from './Notebook';
 import { track } from '../services/trialEvents.js';
 import { createHistoryPanel } from '../chatHistory';
 import ApiService from '../services/ApiService';
@@ -94,6 +95,7 @@ class DialogueManager {
 
     this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription, this.onEmotion, sendCurrent);
 
+    if (this.inlineHistory) this.book = new Notebook(this.portrait, input);
     input.addEventListener('compositionstart', () => {
       composing = true;
     });
@@ -202,15 +204,16 @@ class DialogueManager {
           }
           this.streamingText += chunk;
           show(this.streamingText);
-        });
+        }, this.book?.key);
       } catch (error) {
         // Only retry before the request was sent. A lost final frame must not duplicate a turn.
         if (id !== this.dialogueId || error.sent) throw error;
-        result = await ApiService.sendMessage(npc, message);
+        result = await ApiService.sendMessage(npc, message, this.book?.key);
       }
       if (id !== this.dialogueId) return;
       if (result.response?.trim()) track('reply', npc.id, firstMs);
       show(result.response);
+      this.book?.complete(result);
       if (this.usesPortrait(npc)) this.portrait.complete(message, result);
     } catch (error) {
       if (id === this.dialogueId) {
@@ -295,6 +298,7 @@ class DialogueManager {
       this.isTyping = false;
       this.portrait.open(this.chatInput, philosopher.id);
       this.history.select(philosopher.id);
+      this.book?.open(philosopher.id);
       const id = this.dialogueId;
       try {
         const turn = await ApiService.openPortrait(philosopher.id);
@@ -331,6 +335,7 @@ class DialogueManager {
     
     this.stopCursorBlink();
     this.dialogueId++;
+    this.book?.close();
     this.portrait.close();
     WebSocketApiService.disconnect();
     if (this.inlineHistory) this.history.hide();

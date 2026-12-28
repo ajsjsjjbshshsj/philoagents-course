@@ -1,6 +1,6 @@
 import asyncio
 
-from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.prebuilt import ToolNode
 
@@ -17,7 +17,9 @@ from philoagents.application.conversation_service.workflow.state import Philosop
 from philoagents.application.conversation_service.workflow.tools import get_tools
 from philoagents.application.rag.english import context
 from philoagents.config import settings
+from philoagents.infrastructure import companions
 from philoagents.domain.cast import GUESTS, PORTRAITS
+from philoagents.domain.dialogue_style import brevity, independent
 from philoagents.domain.emotion import DIALOGUE_START, EMOTIONS, visible_reply
 
 
@@ -70,10 +72,31 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     if portrait:
         messages = _dialogue_examples(_current_sources(messages))
 
+    directives = turn_directive(state)
+    identity = (config or {}).get("configurable", {}).get("companion_id")
+    if portrait and identity:
+        latest = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
+        if latest is not None:
+            if independent(latest.content):
+                # A prompt-only cut: retain the latest question and its current tool calls.
+                start = next(i for i, m in enumerate(messages) if m is latest)
+                messages = messages[start:]
+                summary = ""
+            personal = await asyncio.to_thread(companions.directives, identity, latest.content)
+            directives.append(SystemMessage(content=brevity(latest.content)))
+            for item in personal:
+                if isinstance(item, HumanMessage):
+                    # Player data stays at user privilege, after stale dialogue. Replace only
+                    # the prompt copy, leaving history, tool results and checkpoints intact.
+                    current = latest.model_copy(update={
+                        "content": f"{item.content}\n【本轮发言】{latest.content}"
+                    })
+                    messages = [current if m is latest else m for m in messages]
+            directives = [m for m in personal if isinstance(m, SystemMessage)] + directives
     response = await conversation_chain.ainvoke(
         {
             "messages": messages,
-            "turn_directive": turn_directive(state),
+            "turn_directive": directives,
             "philosopher_context": facts,
             "guest_name": GUESTS[speaker].zh if speaker in GUESTS else "",
             "philosopher_name": state["philosopher_name"],

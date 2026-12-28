@@ -31,3 +31,32 @@ test('no telemetry before opt-in, then one visit, bounded FPS and no conversatio
   assert.equal(new Set(sent.map(x=>x.event_id)).size, 3);
   assert.deepEqual(Object.keys(sent[1]).sort(), ['device','event_id','first_ms','name','speaker','visit']);
 });
+
+test('renew rejected visit once, keeping the same event ID', async t => {
+  const { beginVisit } = await import('./trialEvents.js?expired');
+  const store = new Map([['philoagents_session',JSON.stringify({ token:'stale', expires_at:1e12 })]]);
+  const sent=[];
+  let renewed=0;
+  for (const [key, value] of Object.entries({
+    crypto: webcrypto, window:{PHILOAGENTS_API_URL:'https://trial.invalid'},
+    document:{addEventListener(){}},
+    localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
+    fetch:async(url,opts)=>{
+      if (url.endsWith('/session')) {
+        renewed++;
+        return {ok:true,json: async()=>({token:'new',expires_at:1e12})};
+      }
+      sent.push([opts.headers.Authorization,opts.body]);
+      return {status:401};
+    }
+  })) {
+    const old=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{value,configurable:true});
+    t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key]);
+  }
+  beginVisit(false);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(renewed,1);
+  assert.deepEqual(sent.map(s=>s[0]),['Bearer stale','Bearer new']);
+  assert.equal(sent[0][1],sent[1][1]);
+});

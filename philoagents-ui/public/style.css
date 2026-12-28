@@ -194,3 +194,39 @@ body {
     .socrates-choices { display: none; }
     .socrates-lines { min-height: 44px; }
 }
+
+/* Player-owned notes in the 3D conversation. */
+.socrates .book-toggle[hidden], .companion-book [hidden] {display:none!important}
+.companion-book {
+    box-sizing:border-box; width:min(480px,94vw); max-height:88dvh; overflow-y:auto;
+    padding:18px 22px; background:#241d18; border:1px solid #96764b;
+    border-radius:8px; color:#f0e0bf; font:16px/1.65 "Songti SC",SimSun,serif;
+    text-align:left; box-shadow:0 14px 80px #0e08067a; touch-action:pan-y;
+}
+.companion-book::backdrop {background:#090602aa}
+.companion-book header {justify-content:space-between; letter-spacing:.08em; margin-bottom:12px}
+.companion-book header strong {font-size:20px;font-weight:normal}
+.companion-book p {color:#bca88d;font:13px/1.6 system-ui;margin:8px 0}
+.companion-book p:empty {display:none}
+.companion-book input {accent-color:#cba261; vertical-align:middle}
+.companion-book ul {list-style:none;padding:0;margin:12px 0}
+.companion-book li {border-top:1px solid #5c4936;padding:9px 0;display:flex;align-items:center;gap:6px}
+.companion-book li span {flex:1;overflow-wrap:anywhere;white-space:pre-wrap}
+.socrates .companion-book button {font:14px/1.3 system-ui;color:#e2bd82;padding:7px;border:1px solid #795d3e;border-radius:4px}
+.socrates .companion-book button:hover {background:#473425}
+.socrates .companion-book header button {font-size:23px;border:0}
+.companion-book textarea {display:block;color:#fff3dc;background:#17120f;border:1px solid #876f50;box-sizing:border-box;width:100%;padding:10px;font:16px/1.4 system-ui;resize:vertical;user-select:text;touch-action:auto}
+.companion-book form div {display:flex;gap:10px;justify-content:flex-end;margin:10px 0}
+.socrates .companion-book button[type=submit] {background:#dfbc7e;color:#261c12;padding:7px 22px}
+
+.companion-title {display:flex;gap:14px;align-items:center}
+.socrates .companion-title button {font:14px Georgia,serif;color:#d6b77d;letter-spacing:.08em;white-space:nowrap;padding:6px 0}
+.book-extra {color:#e8c88f;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #765d42}
+.book-extra button {display:block;text-align:left;margin:6px 0}
+
+.companion-title {flex-wrap:wrap;row-gap:0}
+.socrates .companion-title .question-ribbon {margin-left:auto;border-bottom:1px solid #c39b61;color:#f1ca89}
+.unfinished {padding:12px 16px;color:#dfb875;background:#38291e;border-left:2px solid #bf945a;margin:0 0 16px;font-size:14px}
+.unfinished blockquote {margin:6px 0 12px;color:#fff1d6;overflow-wrap:anywhere;font:19px/1.6 "Songti SC",SimSun,serif}
+.unfinished button {margin-right:10px}
+@media(max-height:530px) {.companion-title {column-gap:9px}.socrates .companion-title button {font-size:12px}}

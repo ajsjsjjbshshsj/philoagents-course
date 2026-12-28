@@ -28,14 +28,19 @@ class ApiService {
     }
 
     if (!response.ok) {
+      if (response.status === 409) throw new Error("记录已更新，请重新打开札记。");
       throw new Error(`API error: ${response.status} ${response.statusText}`);
     }
 
     return response.json();
   }
 
-  async sendMessage(philosopher, message) {
-    return this.request('/chat', 'POST', { message, philosopher_id: philosopher.id });
+  companion(id, key, data = {}) {
+    return this.request('/companions/' + encodeURIComponent(id), 'POST', { ...data, companion_key: key });
+  }
+
+  async sendMessage(philosopher, message, companion_key) {
+    return this.request('/chat', 'POST', { message, companion_key, philosopher_id: philosopher.id });
   }
 
   openPortrait(id) {

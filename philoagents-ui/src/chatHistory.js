@@ -2,6 +2,32 @@
 import ApiService from './services/ApiService';
 import { offerInscription } from './classes/InscriptionCard';
 
+function appendSources(details, sources) {
+    const seen = new Set();
+    for (const source of sources) {
+        const key = JSON.stringify([source.reference, source.url, source.summary]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const line = document.createElement('p');
+        const link = typeof source.url === 'string' && /^https:\/\/[a-z0-9.-]+\//i.test(source.url);
+        const title = document.createElement(link ? 'a' : 'span');
+        if (link) {
+            title.href = source.url;
+            title.target = '_blank';
+            title.rel = 'noopener noreferrer';
+        }
+        title.textContent = source.reference;
+        line.append(title);
+        if (source.summary) {
+            const guide = document.createElement('span');
+            guide.className = 'reading-guide';
+            guide.textContent = '编者导读 · ' + source.summary;
+            line.append(guide);
+        }
+        details.append(line);
+    }
+}
+
 export function createHistoryPanel(scene, portrait = null) {
     // 聊天记录按钮
     const button = document.createElement('button');
@@ -153,12 +179,7 @@ export function createHistoryPanel(scene, portrait = null) {
                     const summary = document.createElement('summary');
                     summary.textContent = '本轮检索资料';
                     details.append(summary);
-                    const titles = new Set(turn.sources.map(source => source.reference));
-                    for (const title of titles) {
-                        const line = document.createElement('p');
-                        line.textContent = title;
-                        details.append(line);
-                    }
+                    appendSources(details, turn.sources);
                     const note = document.createElement('small');
                     note.textContent = '这些资料供模型参考，回答由 AI 生成，可能与原文有出入。';
                     details.append(note);

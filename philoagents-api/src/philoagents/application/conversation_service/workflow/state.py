@@ -17,6 +17,7 @@ class PhilosopherState(MessagesState):
 
     philosopher_id: NotRequired[str]
     philosopher_context: str
+    initial_lookup: NotRequired[str]
     philosopher_name: str
     philosopher_perspective: str
     philosopher_style: str

@@ -17,6 +17,7 @@ from philoagents.application.conversation_service.workflow.chains import (
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.application.conversation_service.workflow.tools import get_tools
 from philoagents.application.rag.english import context
+from philoagents.application.rag.readings import reading_for
 from philoagents.config import settings
 from philoagents.infrastructure import companions
 from philoagents.domain.cast import GUESTS, PORTRAITS
@@ -65,8 +66,17 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     facts = state["philosopher_context"]
     # One proactive lookup, then at most one agent-chosen lookup per player turn.
     if portrait and isinstance(messages[-1], HumanMessage):
-        facts = await asyncio.to_thread(context, speaker, messages[-1].content) or facts
+        question = messages[-1].content
+        note = reading_for(speaker, question)
+        if note:
+            with measure("lookup") as evidence:
+                if evidence is not None:
+                    evidence.add_reading(speaker, note)
+        facts = await asyncio.to_thread(context, speaker, question) or facts
+        if note:
+            facts = f"【编者导读】{note.reference}\n{note.summary}\n\n{facts}"
     if portrait and isinstance(messages[-1], ToolMessage):
+        facts = state.get("initial_lookup") or facts
         conversation_chain = get_philosopher_response_chain(with_tools=False)
     else:
         conversation_chain = get_philosopher_response_chain()
@@ -111,6 +121,10 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
 
     if not response.tool_calls and not response.content.strip():
         raise ValueError("Missing model response")
+    if portrait and response.tool_calls:
+        # The next call sees both this material and the tool result. Clear the
+        # temporary copy before publishing the completed checkpoint.
+        return {"messages": response, "initial_lookup": facts}
     if portrait and not response.tool_calls:
         body, emotion = visible_reply(response.content)
         if not body.strip():
@@ -122,7 +136,7 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         progress = completed_turn(state, response) if speaker not in GUESTS else {
             "turn_index": state.get("turn_index", 0) + 1,
         }
-        return {"messages": response, "emotion": emotion, **progress}
+        return {"messages": response, "emotion": emotion, "initial_lookup": "", **progress}
     return {"messages": response}
 
 

@@ -238,6 +238,8 @@ def status():
 def reference(row):
     """Preserve attribution for translations, coauthored studies and reported lectures."""
     labels = [row["title"]]
+    if (row.get("source") or "").startswith("https://plato.stanford.edu/entries/"):
+        labels.insert(0, "斯坦福哲学百科（解读）")
     if row.get("authors"):
         labels.append(row["authors"])
     if row["section"] != row["title"]:

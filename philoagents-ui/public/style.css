@@ -93,6 +93,9 @@ body {
 .history-sources { padding: 2px 8px 8px; color: #dcc398; font: 14px/1.5 system-ui; }
 .history-sources summary { cursor: pointer; }
 .history-sources p { margin: 6px 0; overflow-wrap: anywhere; }
+.history-sources a { color: inherit; text-underline-offset: 3px; }
+.history-sources a:hover, .history-sources a:focus-visible { color: #fff1d3; }
+.history-sources .reading-guide { display: block; margin-top: 5px; color: #efe3ce; }
 .history-sources small { color: #d1bc9f; }
 .history-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .history-head h3 { margin: 0; font-size: 17px; font-weight: normal; letter-spacing: .08em; color: #efd6a5; }

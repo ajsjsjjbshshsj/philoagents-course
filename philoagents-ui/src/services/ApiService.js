@@ -49,13 +49,13 @@ class ApiService {
     return this.request(path, 'POST', {});
   }
 
-  async getChatHistory(philosopherId) {
+  async getChatHistory(philosopherId, signal) {
     const url =
         `/chat-history/` +
         `${encodeURIComponent(philosopherId)}` +
         `?player_id=${encodeURIComponent(getPlayerId())}`;
 
-    const data = await this.request(url, 'GET');
+    const data = await this.request(url, 'GET', undefined, false, signal);
     return data.turns;
   }
 

@@ -91,7 +91,7 @@ export function createHistoryPanel(scene, portrait = null) {
         messages.removeAttribute('style');
         messages.className = 'history-messages';
         portrait.querySelector('header').insertBefore(button, portrait.querySelector('header button'));
-        portrait.append(panel);
+        portrait.querySelector('.socrates-entry').before(panel);
     } else {
         document.body.append(button, panel);
     }
@@ -121,13 +121,17 @@ export function createHistoryPanel(scene, portrait = null) {
     }
 
     // 从 MongoDB 读取，而不是 localStorage
+    let loading;
     async function loadHistory() {
+        loading?.abort();
+        const request = loading = new AbortController();
+        const timeout = setTimeout(() => request.abort(), 10000);
         messages.textContent = '正在读取聊天记录...';
 
         try {
             const requested = picker.value;
-            const turns = await ApiService.getChatHistory(requested);
-            if (picker.value !== requested) return;
+            const turns = await ApiService.getChatHistory(requested, request.signal);
+            if (loading !== request || picker.value !== requested) return;
 
             messages.replaceChildren();
 
@@ -147,23 +151,32 @@ export function createHistoryPanel(scene, portrait = null) {
 
             messages.scrollTop = messages.scrollHeight;
 
-        } catch (error) {
-            console.error(error);
-            messages.textContent =
-                '读取失败，请检查 MongoDB 后端是否正常运行';
+        } catch {
+            if (loading === request) messages.textContent = '暂时读不到历史对白，请稍后重试。';
+        } finally {
+            clearTimeout(timeout);
+            if (loading === request) loading = null;
         }
     }
 
+    const isOpen = () => panel.style.display !== 'none';
+    const hide = () => {
+        loading?.abort();
+        loading = null;
+        messages.replaceChildren();
+        panel.style.display = 'none';
+        portrait?.classList.remove('history-open');
+        button.setAttribute('aria-expanded', 'false');
+    };
     button.addEventListener('click', () => {
-        const opening = panel.style.display === 'none';
-        panel.style.display = opening ? 'flex' : 'none';
-
-        if (opening) loadHistory();
+        if (isOpen()) return hide();
+        portrait?.classList.add('history-open');
+        panel.style.display = 'flex';
+        button.setAttribute('aria-expanded', 'true');
+        loadHistory();
     });
 
     picker.addEventListener('change', loadHistory);
-
-    const hide = () => { panel.style.display = 'none'; };
     close.addEventListener('click', hide);
 
     // 防止 HTML 面板中的按键影响人物移动
@@ -174,8 +187,9 @@ export function createHistoryPanel(scene, portrait = null) {
 
     // 离开游戏场景时清理 HTML 元素
     scene.events?.once('shutdown', () => {
+        hide();
         button.remove();
         panel.remove();
     });
-    return { hide, select(id) { if (portrait) picker.value = id; } };
+    return { hide, isOpen, select(id) { if (portrait) picker.value = id; } };
 }

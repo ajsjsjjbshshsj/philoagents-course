@@ -1,6 +1,4 @@
-import asyncio
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import Mock, patch
 
 from philoagents.infrastructure import chat_history as history
 
@@ -23,11 +21,8 @@ def test_open_once_and_resume(monkeypatch):
 def test_first_model_request_only():
     with patch("philoagents.application.conversation_service.workflow.nodes.get_tools", return_value=[]):
         from philoagents.application.conversation_service.generate_response import _turn_input
-    graph = AsyncMock()
-    graph.aget_state.return_value = SimpleNamespace(values={})
-    first = asyncio.run(_turn_input(graph, {}, "socrates", "先歇一歇"))
+    first = _turn_input({}, "socrates", "先歇一歇")
     assert [m.type for m in first["messages"]] == ["ai", "human"]
     assert first["messages"][0].content == history.OPENING
-    graph.aget_state.return_value = SimpleNamespace(values=first)
-    assert len(asyncio.run(_turn_input(graph, {}, "socrates", "再说"))["messages"]) == 1
-    assert len(asyncio.run(_turn_input(graph, {}, "plato", "早"))["messages"]) == 1
+    assert len(_turn_input(first, "socrates", "再说")["messages"]) == 1
+    assert len(_turn_input(first, "plato", "早")["messages"]) == 1

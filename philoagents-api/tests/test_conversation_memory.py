@@ -60,3 +60,93 @@ def test_ten_turns_and_isolation(monkeypatch, threshold):
             assert all("游戏开发" not in m.content for m in seen[-1]["messages"])
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_failed_turn_never_enters_memory_or_retry(monkeypatch, streaming):
+    with patch("philoagents.application.conversation_service.workflow.nodes.get_tools", return_value=[]):
+        from philoagents.application.conversation_service import generate_response as service
+        from philoagents.application.conversation_service.workflow import nodes
+        graph = service.create_workflow_graph().compile(checkpointer=InMemorySaver())
+
+    monkeypatch.setattr(service, "_graph", graph)
+    monkeypatch.setattr(nodes, "context", lambda *_: "")
+    seen = []
+    outcomes = iter(["你好。", RuntimeError("error"), TimeoutError(), "", RuntimeError("budget"), "再谈。"])
+
+    def reply(inputs):
+        seen.append([m.content for m in inputs["messages"] if m.type == "human"])
+        result = next(outcomes)
+        if isinstance(result, Exception):
+            raise result
+        return AIMessage(content=result)
+
+    monkeypatch.setattr(nodes, "get_philosopher_response_chain", lambda: RunnableLambda(reply))
+
+    async def send(text):
+        args = (text, "socrates", "Socrates", "", "", "")
+        if streaming:
+            return "".join([s async for s in service.get_streaming_response(*args)])
+        return (await service.get_response(*args))[0]
+
+    async def exercise():
+        config = service._thread_config("local:socrates")
+        assert await send("开头") == "你好。"
+        before = await graph.aget_state(config)
+        for text in ["异常", "超时", "空回复", "再问一次"]:
+            with pytest.raises(RuntimeError):
+                await send(text)
+            assert (await graph.aget_state(config)).values == before.values
+        assert await send("再问一次") == "再谈。"
+        assert seen[-1] == ["开头", "再问一次"]
+        final = (await graph.aget_state(config)).values
+        assert final["turn_index"] == 2
+        assert [m.content for m in final["messages"] if m.type == "human"] == seen[-1]
+
+    asyncio.run(exercise())
+
+
+def test_failed_legacy_checkpoint_and_cancelled_generation(monkeypatch):
+    from langchain_core.messages import HumanMessage
+
+    with patch("philoagents.application.conversation_service.workflow.nodes.get_tools", return_value=[]):
+        from philoagents.application.conversation_service import generate_response as service
+        from philoagents.application.conversation_service.workflow import nodes
+        graph = service.create_workflow_graph().compile(checkpointer=InMemorySaver())
+
+    monkeypatch.setattr(service, "_graph", graph)
+    monkeypatch.setattr(nodes, "context", lambda *_: "")
+    started = asyncio.Event()
+    seen = []
+
+    async def reply(inputs):
+        seen.append([m.content for m in inputs["messages"] if m.type == "human"])
+        if seen[-1][-1] == "取消":
+            started.set()
+            await asyncio.Event().wait()
+        return AIMessage(content="有道理。")
+
+    monkeypatch.setattr(nodes, "get_philosopher_response_chain", lambda: RunnableLambda(reply))
+
+    async def exercise():
+        config = service._thread_config("local:plato")
+        args = ("plato", "Plato", "", "", "")
+        await service.get_response("开头", *args)
+        await graph.aupdate_state(
+            config, {"messages": [HumanMessage(content="旧版未回复")]},
+            as_node="summarize_conversation_node",
+        )
+        before = await graph.aget_state(config)
+        task = asyncio.create_task(service.get_response("取消", *args))
+        await asyncio.wait_for(started.wait(), timeout=5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert (await graph.aget_state(config)).values == before.values
+        await service.get_response("继续", *args)
+        assert seen[-1] == ["开头", "继续"]
+        final = (await graph.aget_state(config)).values
+        assert [m.content for m in final["messages"] if m.type == "human"] == seen[-1]
+        assert final["turn_index"] == 2
+
+    asyncio.run(exercise())

@@ -2,7 +2,7 @@ import { offerTrialStats, beginVisit, sampleFrame } from '../services/trialEvent
 // 哲学小镇 3D 入口：第一人称漫游 + 点击/走近对话。
 // 与 Phaser 版并存：index.html 是 2D 版，3d.html 是本入口，后端接口共用。
 import * as THREE from 'three';
-import { frameBudget, initialTier, profiles, ratioFor, renderLoop } from './quality.js';
+import { frameBudget, initialTier, profiles, ratioFor, renderLoop, softwareRenderer } from './quality.js';
 import { createCinema } from './cinema';
 import { buildHall } from './hall';
 import { PHILOSOPHERS } from './philosophers';
@@ -14,15 +14,17 @@ import DialogueManager from '../classes/DialogueManager';
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 const quality = $('quality');
 const requested = new URLSearchParams(location.search).get('quality');
 quality.value = Object.hasOwn(profiles, requested) ? requested : 'auto';
-let tier = initialTier(innerWidth, navigator, quality.value);
+// Post-processing already uses multisampled targets. Avoid a second full-size MSAA buffer.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+const software = softwareRenderer(renderer.getContext());
+let tier = initialTier(innerWidth, navigator, quality.value, software);
 const budget = frameBudget();
 let lost = false;
 let drawnFrames = 0;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = tier !== 'low';
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -57,7 +59,7 @@ let cinema = createCinema(renderer, scene, camera, profiles[tier]);
 
 const figures = new Map();
 PHILOSOPHERS.forEach((p) => {
-  const fig = createBillboard(p, renderer, hall.stone);
+  const fig = createBillboard(p, hall.stone);
   scene.add(fig.group);
   figures.set(p.id, { data: p, ...fig });
 });
@@ -75,9 +77,16 @@ let autoWalk = null; // { target: Vector3, philosopherId }
 const keys = new Set();
 const joy = { x: 0, y: 0, active: false };
 
+let resizePending = false;
 function resize() {
   if (lost) return;
-  renderer.setPixelRatio(ratioFor(tier, innerWidth, innerHeight, window.devicePixelRatio));
+  // The mobile keyboard can resize the viewport repeatedly during a turn.
+  if (document.body.classList.contains('talking') || document.hidden) {
+    resizePending = true;
+    return;
+  }
+  resizePending = false;
+  renderer.setPixelRatio(ratioFor(tier, innerWidth, innerHeight, window.devicePixelRatio, software));
   canvas.dataset.quality = tier;
   budget.reset();
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -88,13 +97,15 @@ function resize() {
 function setTier(value) {
   if (value !== tier) {
     tier = value;
+    renderer.shadowMap.enabled = tier !== 'low';
+    renderer.shadowMap.needsUpdate = true;
     cinema.dispose();
     cinema = createCinema(renderer, scene, camera, profiles[tier]);
   }
   resize();
 }
 quality.onchange = () => {
-  if (!lost) setTier(initialTier(innerWidth, navigator, quality.value));
+  if (!lost) setTier(initialTier(innerWidth, navigator, quality.value, software));
   canvas.focus({ preventScroll: true });
 };
 window.addEventListener('resize', resize);
@@ -120,15 +131,21 @@ world.drawBoard('哲学小镇', ['选择一位哲学家', isTouch ? '走近后�
 
 // ---------- 对话面板 ----------
 let active = null;
+let lastVisitor = null;
 const dialogue = new DialogueManager({
   philosophers: PHILOSOPHERS,
 }, {
   inlineHistory: true,
   onEmotion(emotion) { if (active) figures.get(active.id).change(emotion); },
   onClose() {
-    if (active) figures.get(active.id).group.visible = true;
+    if (active) {
+      figures.get(active.id).group.visible = true;
+      frameVisitor(active);
+      lastVisitor = active;
+    }
     active = null;
     document.body.classList.remove('talking');
+    syncRendering();
     canvas.focus({ preventScroll: true });
   },
 });
@@ -146,8 +163,7 @@ function openDialogue(p) {
   if (dragging && canvas.hasPointerCapture(dragging.id)) canvas.releasePointerCapture(dragging.id);
   if (joy.active && joystick.hasPointerCapture(joy.id)) joystick.releasePointerCapture(joy.id);
   if (document.pointerLockElement) document.exitPointerLock();
-  dragging = null;
-  joyEnd();
+  syncRendering();
   document.body.classList.add('talking');
   dialogue.startDialogue(p);
 }
@@ -161,15 +177,23 @@ $('choose').onclick = () => {
   keys.clear();
   joyEnd();
   directory.showModal();
+  syncRendering();
 };
 $('directory-close').onclick = () => directory.close();
-directory.onclose = () => canvas.focus({ preventScroll: true });
+directory.onclose = () => {
+  syncRendering();
+  if (!active) canvas.focus({ preventScroll: true });
+};
 for (const person of PHILOSOPHERS) {
   const button = document.createElement('button');
   button.dataset.person = person.id;
   const image = new Image();
   image.src = portraitURL('calm', person.id);
   image.alt = '';
+  image.onerror = () => {
+    image.onerror = () => { image.hidden = true; };
+    image.src = portraitURL('questioning', person.id);
+  };
   const title = document.createElement('span');
   title.textContent = person.zh;
   button.append(image, title);
@@ -204,16 +228,11 @@ function routeTo(target) {
   const queue = [start];
   const parent = new Map([[start, null]]);
   const visited = new Set();
-  const probe = new THREE.Vector3();
-  const free = point => {
-    collide(probe.copy(point));
-    return probe.distanceToSquared(point) < .00001;
-  };
   const clear = (a, b) => {
     const steps = Math.ceil(a.distanceTo(b) / .25);
     const point = new THREE.Vector3();
     for (let i = 1; i <= steps; i++) {
-      if (!free(point.lerpVectors(a, b, i / steps))) return false;
+      if (!canStand(point.lerpVectors(a, b, i / steps))) return false;
     }
     return true;
   };
@@ -237,13 +256,46 @@ function routeTo(target) {
       const id = Math.round(next.x * 2) * 256 + Math.round(next.z * 2);
       if (visited.has(id)) continue;
       visited.add(id);
-      if (free(next)) {
+      if (canStand(next)) {
         queue.push(next);
         parent.set(next, point);
       }
     }
   }
   return [];
+}
+
+// Back out along a clear line without crossing another portrait or a column.
+// Prefer the original approach angle. Try both sides if a pillar blocks it.
+function frameVisitor(person) {
+  const center = new THREE.Vector3(person.pos[0], player.pos.y, person.pos[1]);
+  const offset = player.pos.clone().sub(center);
+  if (offset.length() >= 3.15) return;
+  const axis = new THREE.Vector3(0, 1, 0);
+  const probe = new THREE.Vector3();
+  const start = player.pos.clone();
+  let best = offset.length();
+  for (const angle of [0, .4, -.4, .8, -.8, 1.2, -1.2]) {
+    const end = offset.clone().setLength(3.15).applyAxisAngle(axis, angle).add(center);
+    const steps = Math.ceil(start.distanceTo(end) / .1);
+    for (let i = 1; i <= steps; i++) {
+      const point = probe.lerpVectors(start, end, i / steps);
+      if (!canStand(point)) break;
+      if (point.distanceTo(center) > best) {
+        player.pos.copy(point);
+        best = point.distanceTo(center);
+      }
+    }
+    if (best >= 3.14) break;
+  }
+  faceToward(center);
+  player.pitch = -.08;
+}
+
+const collisionProbe = new THREE.Vector3();
+function canStand(point) {
+  collide(collisionProbe.copy(point));
+  return collisionProbe.distanceToSquared(point) < .00001;
 }
 
 function faceToward(point) {
@@ -510,6 +562,7 @@ function tick(time, dt) {
         autoWalk = null;
         faceToward(new THREE.Vector3(p.pos[0], 1.7, p.pos[1]));
         openDialogue(p);
+        return;
       } else {
         // 自动行走时镜头平滑转向行进方向
         const desiredYaw = Math.atan2(to.x, -to.z);
@@ -526,6 +579,11 @@ function tick(time, dt) {
   // 最近哲学家提示
   nearest = null;
   let nearestDist = 2.1;
+  if (lastVisitor) {
+    const d = Math.hypot(player.pos.x - lastVisitor.pos[0], player.pos.z - lastVisitor.pos[1]);
+    if (d < 3.35) nearest = lastVisitor;
+    else lastVisitor = null;
+  }
   PHILOSOPHERS.forEach((p) => {
     const d = Math.hypot(player.pos.x - p.pos[0], player.pos.z - p.pos[1]);
     if (d < nearestDist) {
@@ -574,20 +632,24 @@ function tick(time, dt) {
   drawnFrames++;
   const roaming = started && !active && !directory.open && !overview;
   sampleFrame(roaming);
-  if (quality.value === 'auto' && roaming) {
+  if (quality.value === 'auto' && started && tier !== 'low') {
     const next = budget.sample(time, tier);
     if (next !== tier) setTier(next);
   } else budget.reset();
 }
 const loop = renderLoop(tick,
-  () => active || directory.open || !started ? 15 : profiles[tier].fps,
+  () => !started ? 6 : software && tier === 'low' && !keys.size && !dragging &&
+    !joy.active && !autoWalk && envT === 1 && !overview ? 8 : profiles[tier].fps,
   requestAnimationFrame.bind(window), cancelAnimationFrame.bind(window));
 function syncRendering() {
   keys.clear();
   joyEnd();
   dragging = null;
   budget.reset();
-  loop.setActive(!document.hidden && !lost);
+  // A stopped WebGL loop cannot queue more GPU work behind DOM input.
+  const visible = !document.hidden && !lost && !active && !directory.open;
+  if (visible && resizePending) resize();
+  loop.setActive(visible);
 }
 document.addEventListener('visibilitychange', syncRendering);
 canvas.addEventListener('webglcontextlost', event => {

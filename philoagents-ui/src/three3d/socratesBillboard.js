@@ -3,10 +3,10 @@ import { nameSprite } from './scene';
 import { LIGHT_LAYER } from './cinemaConfig';
 import { portraitSurface } from './portraitSurface';
 
-export function createBillboard(data, renderer, stone) {
+export function createBillboard(data, stone) {
   const group = new THREE.Group();
   group.position.set(data.pos[0], 0, data.pos[1]);
-  const surface = portraitSurface(renderer, data.id);
+  const surface = portraitSurface(data.id);
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 2.4), surface.material);
   // The plinth is aligned with the portrait and seated on the paving at y=.038.
   const base = new THREE.MeshStandardMaterial({ ...stone, color: 0xbba88a, roughness: .92 });

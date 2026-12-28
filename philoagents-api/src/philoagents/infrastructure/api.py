@@ -12,11 +12,12 @@ from pymongo.errors import PyMongoError
 from philoagents.domain.temporary_reply import failure_reason, temporary_reply
 from .turn_receipts import Receipt, RequestConflict
 from . import analytics, companions
-from .trial_budget import check_storage
+from .trial_budget import check_storage, close_clients
 from .chat_history import ensure_indexes, get_turns, open_portrait, open_socrates, save_turn
 from .opik_utils import configure, tracing_enabled
 from .rate_limit import allow
 from .session import InvalidSession, issue, normalize_player_id, verify
+from philoagents.application.conversation_service.turn_evidence import collect
 from philoagents.application.conversation_service.generate_response import (
     get_response,
     get_streaming_response,
@@ -74,6 +75,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         hosted.close()
+        await close_clients()
         await shutdown_workflow_graph()
         flush_tracing()
 
@@ -273,15 +275,16 @@ async def answer_turn(payload, player, socket=None):
     )
     meta = {}
     try:
-        async with asyncio.timeout(105):
-            if socket is not None:
-                response = await stream_answer(socket, args, portrait, meta)
-            else:
-                response, state = await get_response(**args)
-                if portrait:
-                    meta.update(emotion=state.get("emotion", "calm"), turn_index=state.get("turn_index"))
-            if not response or not response.strip():
-                raise ValueError("Empty answer")
+        with collect(speaker) as evidence:
+            async with asyncio.timeout(105):
+                if socket is not None:
+                    response = await stream_answer(socket, args, portrait, meta)
+                else:
+                    response, state = await get_response(**args)
+                    if portrait:
+                        meta.update(emotion=state.get("emotion", "calm"), turn_index=state.get("turn_index"))
+                if not response or not response.strip():
+                    raise ValueError("Empty answer")
     except Exception as error:
         # A failed checkpoint is a storage failure. Don't present it as a model reply.
         cause = error
@@ -295,6 +298,8 @@ async def answer_turn(payload, player, socket=None):
             return await asyncio.to_thread(receipt.fail, reason)
         return temporary_reply(speaker, reason)
 
+    if evidence.sources:
+        meta["sources"] = evidence.sources
     saved = await asyncio.to_thread(
         save_turn, player, speaker, payload.message, response, receipt=receipt, **meta
     )
@@ -305,6 +310,11 @@ async def answer_turn(payload, player, socket=None):
     ))
     if receipt:
         meta["kind"] = "saved"
+        if evidence.model_calls:
+            meta["timing"] = {
+                "lookup_ms": evidence.lookup_ms, "model_ms": evidence.model_ms,
+                "model_calls": evidence.model_calls,
+            }
     return {"response": response, **meta}
 
 

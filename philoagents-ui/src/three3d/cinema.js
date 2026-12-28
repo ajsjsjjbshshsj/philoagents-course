@@ -94,17 +94,19 @@ export function createCinema(renderer, scene, camera, profile) {
   const settings = structuredClone(cinema);
   settings.enabled = canRender && profile.post;
   settings.focus.enabled = !!profile.focus;
+  // Bloom draws the entire hall a second time. Skip it on CPU renderers.
+  if (profile.software) settings.bloom.enabled = false;
   for (const key of ['bloom', 'focus', 'grade']) {
     if (query.get(key) === '0') settings[key].enabled = false;
   }
   if (!settings.enabled) return { settings, resize() {}, dispose() {}, draw: () => renderer.render(scene, camera) };
 
   const target = new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1), samples: 2,
+    type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1), samples: profile.software ? 0 : 2,
   });
   const composer = new EffectComposer(renderer, target);
   composer.setPixelRatio(1);
-  const lights = selectiveBloom(renderer, scene, camera, settings.bloom);
+  const lights = settings.bloom.enabled ? selectiveBloom(renderer, scene, camera, settings.bloom) : null;
   const focus = focusPass(camera);
   const finish = finishPass();
   composer.addPass(new RenderPass(scene, camera));
@@ -116,14 +118,14 @@ export function createCinema(renderer, scene, camera, profile) {
   return {
     settings,
     dispose() {
-      lights.dispose();
+      lights?.dispose();
       for (const pass of composer.passes) pass.dispose?.();
       composer.dispose();
     },
     resize() {
       renderer.getDrawingBufferSize(size);
       composer.setSize(size.x, size.y);
-      lights.resize(size.x, size.y);
+      lights?.resize(size.x, size.y);
       focus.uniforms.size.value.copy(size);
     },
     draw(subject) {

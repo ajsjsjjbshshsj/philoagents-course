@@ -177,3 +177,69 @@ def test_all_portraits_have_local_notices():
     from philoagents.domain.temporary_reply import LINES
     assert set(LINES) == PORTRAITS
     assert len({pause for pause, _ in LINES.values()}) == 12
+
+
+@pytest.mark.parametrize("ws", [False, True])
+def test_source_labels_belong_to_saved_turn_and_recovery(api, turns, monkeypatch, ws):
+    import asyncio
+
+    from philoagents.application.conversation_service.turn_evidence import measure
+    from philoagents.application.rag import english
+
+    client, msg, db = turns
+    row = dict(_id="a" * 24, philosopher_id="socrates", title="Apology", section="Delphi",
+               text="passage text", source="/private/path")
+    monkeypatch.setattr(english, "search", lambda *_: [(row, 0.8)])
+
+    async def invoke(**kwargs):
+        assert "passage text" in await asyncio.to_thread(english.context, "socrates", "sensitive query")
+        with measure("model"):
+            return "我还想听听。", {"turn_index": 1}
+
+    async def stream(**kwargs):
+        text, _ = await invoke()
+        yield text
+
+    monkeypatch.setattr(api, "get_response", invoke)
+    monkeypatch.setattr(api, "get_streaming_response", stream)
+    if ws:
+        with client.websocket_connect("/ws/chat") as socket:
+            socket.send_json({"player_id": msg["player_id"]})
+            socket.send_json(msg)
+            assert socket.receive_json()["streaming"]
+            assert socket.receive_json()["chunk"]
+            result = socket.receive_json()
+    else:
+        result = client.post("/chat", json=msg).json()
+    expected = [{"reference": "Apology — Delphi", "passage": "a" * 24}]
+    assert result["sources"] == expected
+    assert result["timing"]["model_calls"] == 1
+    assert result["timing"]["lookup_ms"] >= 0
+    saved = next(iter(db.rows.values()))
+    assert saved["sources"] == expected and "timing" not in saved
+    assert client.post("/chat-history/socrates/receipt", json=msg).json()["sources"] == expected
+    for text in ("sensitive query", "passage text", "private/path"):
+        assert text not in str(result) + str(saved)
+
+
+def test_reference_scope_isolated_across_concurrent_turns():
+    import asyncio
+
+    from philoagents.application.conversation_service.turn_evidence import collect, measure
+
+    async def run(speaker):
+        with collect(speaker) as info:
+            await asyncio.sleep(0)
+            with measure("lookup") as own:
+                assert own is info
+                own.add({"philosopher_id": "unrelated"}, "unrelated")
+                own.add({"philosopher_id": speaker, "_id": "unsafe/path"}, speaker)
+                own.add({"philosopher_id": speaker}, speaker)
+            assert info.sources == [{"reference": speaker}]
+        with measure("lookup") as end:
+            assert end is None
+
+    async def exercise():
+        await asyncio.gather(run("plato"), run("socrates"))
+
+    asyncio.run(exercise())

@@ -26,7 +26,7 @@ export function initialTier(width, device, requested, software = false) {
 
 export function ratioFor(tier, width, height, dpr, software = false) {
   const profile = profiles[tier];
-  const pixels = software ? Math.min(profile.pixels, tier === 'low' ? 300000 : 760000) : profile.pixels;
+  const pixels = software ? { high: 760000, standard: 600000, mobile: 430000, low: 300000 }[tier] : profile.pixels;
   return Math.min(dpr || 1, profile.ratio, Math.sqrt(pixels / Math.max(1, width * height)));
 }
 
@@ -66,19 +66,42 @@ export function frameBudget() {
   };
 }
 
-export function renderLoop(draw, frameRate, request, cancel) {
+// Software WebGL can queue many expensive frames before the browser can
+// service an input event. Permit only one outstanding draw, never wait on it.
+export function frameFence(gl) {
+  let pending = null;
+  function clear() {
+    if (pending) gl.deleteSync(pending);
+    pending = null;
+  }
+  return {
+    ready() {
+      if (!pending) return true;
+      if (gl.clientWaitSync(pending, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+      clear();
+      return true;
+    },
+    submitted() {
+      pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+    },
+    clear,
+  };
+}
+
+export function renderLoop(draw, frameRate, request, cancel, fence) {
   let handle, next, last, interval;
   function step(time) {
     handle = request(step);
     const ms = 1000 / frameRate();
     if (ms !== interval || time - last > 1000) next = time;
     interval = ms;
-    if (time + 0.5 < next) return;
+    if (time + 0.5 < next || (fence && !fence.ready())) return;
     // Advance deadlines without accumulating rounding error at e.g. 90 Hz.
     next += (1 + Math.floor((time + 0.5 - next) / ms)) * ms;
-    const dt = last === undefined ? 0 : Math.min(0.05, (time - last) / 1000);
+    const dt = last === undefined ? 0 : (time - last) / 1000;
     last = time;
-    draw(time, dt);
+    if (draw(time, Math.min(.05, dt), Math.min(.2, dt))) fence?.submitted();
   }
   return {
     setActive(active) {

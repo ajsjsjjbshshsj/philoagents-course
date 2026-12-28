@@ -14,6 +14,18 @@ async function run() {
       const path = route.request().url();
       if (!path.startsWith(url + '/') || path.endsWith('/plato-calm.jpg')) return route.abort();
       if (delay && path.includes('/chat-history/')) await new Promise(r => setTimeout(r, 800));
+      // Local sandbox has no knowledge index. Supply a synthetic reference
+      // only for the history component and keep all server turns unchanged.
+      if (path.includes('/chat-history/socrates?') && !delay) {
+        const response = await route.fetch();
+        const body = await response.json();
+        for (const turn of body.turns) {
+          if (turn.kind === 'dialogue') {
+            turn.sources = [{reference:'Example <b>section</b>'}];
+          }
+        }
+        return route.fulfill({response, json:body});
+      }
       return route.continue();
     });
     await page.goto(url + '/3d.html');
@@ -67,6 +79,11 @@ async function run() {
       await page.getByText('历史对白', {exact:true}).click();
       await history.getByText(question, {exact:false}).waitFor();
       assert.equal(await history.locator('select').inputValue(), id);
+      if (id === 'socrates') {
+        await page.click('.history-sources summary');
+        assert.equal(await page.innerText('.history-sources p'), 'Example <b>section</b>');
+        assert(await send.isVisible());
+      } else assert.equal(await history.locator('.history-sources').count(), 0);
       await page.keyboard.press('Escape');
       await page.click('.socrates .close-btn');
       await page.waitForFunction(() => window.__philo3d.rendering);

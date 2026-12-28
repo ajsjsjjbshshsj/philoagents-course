@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { frameBudget, initialTier, ratioFor, renderLoop, softwareRenderer } from './quality.js';
+import { frameBudget, frameFence, initialTier, ratioFor, renderLoop, softwareRenderer } from './quality.js';
 
 test('device defaults and manual override', () => {
   const fast = { hardwareConcurrency: 8, deviceMemory: 8 };
@@ -17,6 +17,31 @@ test('device defaults and manual override', () => {
   assert.equal(initialTier(320, {}, 'high'), 'high');
   assert.equal(initialTier(390, fast, 'constructor'), 'mobile');
   assert.ok(ratioFor('low', 1920, 1080, 2) ** 2 * 1920 * 1080 <= 760001);
+});
+
+test('software rendering only queues one frame and clears stale fences on context loss', () => {
+  const deleted = [];
+  let result = 'busy', submitted = 0;
+  const gate = frameFence({
+    TIMEOUT_EXPIRED: 'busy', SYNC_GPU_COMMANDS_COMPLETE: 1,
+    fenceSync: () => ++submitted, flush() {},
+    deleteSync: value => deleted.push(value),
+    clientWaitSync(value, flags, wait) {
+      assert.equal(wait, 0);
+      return result;
+    },
+  });
+  assert(gate.ready());
+  gate.submitted();
+  assert(!gate.ready());
+  assert(!gate.ready());
+  assert.deepEqual(deleted, []);
+  result = 'complete';
+  assert(gate.ready());
+  gate.submitted();
+  gate.clear();
+  assert(gate.ready());
+  assert.deepEqual(deleted, [1, 2]);
 });
 
 test('repeated stalls rapidly lower auto quality, even at less than one frame per second', () => {

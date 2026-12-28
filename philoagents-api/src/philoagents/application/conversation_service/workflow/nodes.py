@@ -8,6 +8,7 @@ from philoagents.application.conversation_service.turn_director import (
     completed_turn,
     turn_directive,
 )
+from philoagents.application.conversation_service.turn_evidence import measure
 from philoagents.application.conversation_service.workflow.chains import (
     get_context_summary_chain,
     get_conversation_summary_chain,
@@ -93,19 +94,20 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                     })
                     messages = [current if m is latest else m for m in messages]
             directives = [m for m in personal if isinstance(m, SystemMessage)] + directives
-    response = await conversation_chain.ainvoke(
-        {
-            "messages": messages,
-            "turn_directive": directives,
-            "philosopher_context": facts,
-            "guest_name": GUESTS[speaker].zh if speaker in GUESTS else "",
-            "philosopher_name": state["philosopher_name"],
-            "philosopher_perspective": state["philosopher_perspective"],
-            "philosopher_style": state["philosopher_style"],
-            "summary": summary,
-        },
-        config,
-    )
+    with measure("model"):
+        response = await conversation_chain.ainvoke(
+            {
+                "messages": messages,
+                "turn_directive": directives,
+                "philosopher_context": facts,
+                "guest_name": GUESTS[speaker].zh if speaker in GUESTS else "",
+                "philosopher_name": state["philosopher_name"],
+                "philosopher_perspective": state["philosopher_perspective"],
+                "philosopher_style": state["philosopher_style"],
+                "summary": summary,
+            },
+            config,
+        )
 
     if not response.tool_calls and not response.content.strip():
         raise ValueError("Missing model response")

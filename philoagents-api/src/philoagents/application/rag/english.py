@@ -9,6 +9,7 @@ from threading import Lock
 import numpy as np
 from loguru import logger
 
+from philoagents.application.conversation_service.turn_evidence import measure
 from philoagents.application.rag.siliconflow import hosted
 from philoagents.config import settings
 from philoagents.domain.cast import PORTRAITS
@@ -249,6 +250,11 @@ def reference(row):
 
 
 def context(speaker: str, query: str) -> str:
-    return "\n\n".join(
-        f"{reference(row)}\n{row['text']}" for row, _ in search(speaker, query)
-    )
+    with measure("lookup") as evidence:
+        passages = []
+        for row, _ in search(speaker, query):
+            label = reference(row)
+            if evidence is not None:
+                evidence.add(row, label)
+            passages.append(f"{label}\n{row['text']}")
+        return "\n\n".join(passages)

@@ -33,6 +33,9 @@ class DialogueManager {
     this.dialogueId = 0;
     // Keep unconfirmed drafts in this page only, isolated by player and speaker.
     this.pendingTurns = new Map();
+    // An unsaved turn no longer has a pending receipt, but its editable text
+    // still belongs to this player and speaker. Keep it only in this tab.
+    this.drafts = new Map();
   }
 
   // === Initialization ===
@@ -171,7 +174,6 @@ class DialogueManager {
   
   async submitMessage(message) {
     if (!this.isTyping || this.isStreaming || !message.trim()) return;
-    if (this.inlineHistory) this.history.hide();
     this.currentMessage = message;
     this.isTyping = false;
     this.portrait.setInputVisible(false);
@@ -220,6 +222,8 @@ class DialogueManager {
     };
     const current = () => id === this.dialogueId && this.pendingTurn() === turn;
     this.pendingTurns.set(npc.id, turn);
+    this.drafts.delete(npc.id);
+    if (this.inlineHistory) this.history.hide();
     this.isTyping = false;
     this.isStreaming = true;
     this.chatInput.style.display = 'none';
@@ -229,11 +233,14 @@ class DialogueManager {
       else this.dialogueBox.show(text, true);
     };
     show(check ? '正在确认这句话有没有保存…' : '…');
+    let stream = '';
+    const waiting = setTimeout(() => {
+      if (current() && !stream && !check) show('还在等回复。你可以先离开，回来后会核对这句话。');
+    }, 5000);
     const sentAt = performance.now();
     let firstMs;
     let draft = turn.draft ?? turn.message;
     let unresolved = true;
-    let stream = '';
     try {
       const result = await deliver(turn, chunk => {
         if (!current()) return;
@@ -259,12 +266,15 @@ class DialogueManager {
           const label = result.reason === 'trial_budget' ? '今日试玩额度不足' : '临时提示';
           show('【' + label + '】' + result.notice);
         } else if (kind === 'unsaved') {
-          show('这句话没有保存。已保留原文，你可以修改后再发送。');
+          const notice = '这句话没有保存。已保留草稿，你可以修改后再发送。';
+          this.drafts.set(npc.id, { player: turn.player, original: turn.message, text: draft, notice });
+          show(notice);
         } else {
           show('暂时无法确认是否保存。你可以先修改草稿，点「再确认」只核对原话，不会重发。');
         }
       }
     } finally {
+      clearTimeout(waiting);
       if (id === this.dialogueId) {
         if (!unresolved) this.pendingTurns.delete(npc.id);
         this.currentMessage = '';
@@ -355,12 +365,18 @@ class DialogueManager {
       const id = this.dialogueId;
       const pending = this.pendingTurn();
       if (pending) return this.handleWebSocketMessage(pending);
+      const draft = this.drafts.get(philosopher.id);
+      if (draft?.player === getPlayerId() && draft.notice) {
+        this.portrait.display(draft.original, draft.notice);
+        this.enableInput(draft.text);
+        return;
+      }
       try {
         const turn = await ApiService.openPortrait(philosopher.id);
         if (id !== this.dialogueId) return;
         track('opened', philosopher.id);
         showOpening(this.portrait, turn, message => this.submitMessage(message));
-        this.enableInput();
+        this.enableInput(draft?.player === getPlayerId() ? draft.text : '');
       } catch (error) {
         if (id === this.dialogueId) this.portrait.display('', '暂时无法读取对话，请关闭后重试。');
       }
@@ -379,6 +395,15 @@ class DialogueManager {
 
   closeDialogue() {
     if (this.chatInput) {
+      const npc = this.activePhilosopher;
+      if (this.isTyping && this.usesPortrait(npc) && !this.pendingTurn()) {
+        const text = this.chatInput.value;
+        const previous = this.drafts.get(npc.id);
+        const player = getPlayerId();
+        if (text) {
+          this.drafts.set(npc.id, { ...(previous?.player === player ? previous : {}), player, text });
+        } else this.drafts.delete(npc.id);
+      }
       this.chatInput.style.display = 'none';
       this.chatInput.blur();
     }

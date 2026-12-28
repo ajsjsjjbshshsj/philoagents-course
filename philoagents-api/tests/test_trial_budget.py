@@ -92,3 +92,22 @@ def test_local_and_production(monkeypatch):
         b.check_storage()
     with pytest.raises(RuntimeError):
         b.model_options()
+
+
+def test_pooled_clients_meter_every_request_and_close(monkeypatch):
+    async def exercise():
+        first = b.model_options()
+        second = b.model_options()
+        try:
+            for key in ("http_client", "http_async_client"):
+                assert first[key] is second[key]
+            monkeypatch.setattr(b, "LIMIT", 1)
+            for _ in range(2):
+                response = await first["http_async_client"].send(request())
+                assert response.status_code == 403
+                assert response.json()["error"]["code"] == "trial_budget"
+        finally:
+            await b.close_clients()
+        assert first["http_client"].is_closed and first["http_async_client"].is_closed
+
+    asyncio.run(exercise())

@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from philoagents.application.conversation_service.turn_evidence import collect
 from philoagents.application.conversation_service.workflow import nodes
 from philoagents.application.rag import english
-from philoagents.application.rag.readings import READINGS, reading_for
+from philoagents.domain.readings import READINGS, reading_for
 from philoagents.domain.dialogue_style import brevity
 
 
@@ -80,3 +80,55 @@ def test_followup_lookup_keeps_first_evidence_until_final_response(monkeypatch):
         assert payload["philosopher_context"] == ""
         assert "Other evidence" not in str(payload["messages"])
         assert not fresh.sources
+
+
+@pytest.mark.parametrize("speaker,question,wrong,valid", [
+    ("von-neumann", "何时采用混合策略？", "等概率混合能保证最优收益。",
+     "按收益选择概率，等概率混合不一定最优。"),
+    ("von-neumann", "零和博弈中为什么要随机？", "唯有随机化才构成均衡。",
+     "比如配硬币时，等概率混合可以保住博弈值。"),
+    ("socrates", "神谕是什么？", "神谕命令我承认无知。", "我后来才明白，不知道就是不知道。"),
+    ("marx", "剩余价值的出处？", "你说的是哪件事？请告诉我细节。", "《资本论》讲的是剩余劳动。"),
+    ("hegel", "主奴关系是什么？", "这种承认是单_side向的。", "这种承认是单向的。"),
+])
+def test_known_failures_and_qualified_answers(speaker, question, wrong, valid):
+    from philoagents.domain.readings import UnsupportedAnswer, check_reading
+
+    with pytest.raises(UnsupportedAnswer):
+        check_reading(speaker, question, wrong)
+    check_reading(speaker, question, valid)
+    check_reading(speaker, "最近怎么样？", wrong)
+
+
+def test_rejected_model_tokens_never_reach_the_wire_or_checkpoint(monkeypatch):
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+    from langgraph.checkpoint.memory import InMemorySaver
+    from philoagents.application.conversation_service import generate_response as service
+    from philoagents.application.conversation_service.workflow import chains
+    from philoagents.domain.temporary_reply import failure_reason
+
+    model = FakeListChatModel(responses=[
+        "【对白】等概率混合保证最优。<calm>",
+        "【对白】概率取决于收益。<thinking>",
+    ])
+    monkeypatch.setattr(nodes, "context", lambda *_: "")
+    monkeypatch.setattr(nodes, "get_philosopher_response_chain",
+                        lambda: chains.get_philosopher_prompt() | model)
+    graph = service.create_workflow_graph().compile(checkpointer=InMemorySaver())
+    monkeypatch.setattr(service, "_graph", graph)
+
+    async def exercise():
+        args = ("混合策略怎么选？", "von-neumann", "John von Neumann", "", "", "")
+        config = service._thread_config("local:von-neumann")
+        received = []
+        with pytest.raises(RuntimeError) as error:
+            async for chunk in service.get_streaming_response(*args):
+                received.append(chunk)
+        assert failure_reason(error.value) == "unconfirmed_source"
+        assert not received and not (await graph.aget_state(config)).values
+        assert [chunk async for chunk in service.get_streaming_response(*args)] == ["概率取决于收益。"]
+        result = (await graph.aget_state(config)).values
+        assert result["turn_index"] == 1 and result["emotion"] == "thinking"
+        assert len([m for m in result["messages"] if m.type == "human"]) == 1
+
+    asyncio.run(exercise())

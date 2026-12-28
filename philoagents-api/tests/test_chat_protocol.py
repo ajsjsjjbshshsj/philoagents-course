@@ -131,12 +131,15 @@ def test_confirmation_fences_late_delivery_and_handles_pending(turns):
     assert not receipt.finish({"state": "saved"})
 
 
-@pytest.mark.parametrize("reason", ["exception", "timeout", "empty", "trial_budget"])
+@pytest.mark.parametrize("reason", ["exception", "timeout", "empty", "trial_budget", "unconfirmed_source"])
 @pytest.mark.parametrize("ws", [True, False])
 def test_notice_is_not_a_turn(api, turns, monkeypatch, ws, reason):
     client, msg, db = turns
 
     async def fail(**kwargs):
+        if reason == "unconfirmed_source":
+            from philoagents.domain.readings import UnsupportedAnswer
+            raise RuntimeError("wrapped") from UnsupportedAnswer()
         if reason == "empty":
             return "", {}
         if reason == "timeout":
@@ -148,7 +151,7 @@ def test_notice_is_not_a_turn(api, turns, monkeypatch, ws, reason):
         raise RuntimeError("wrapped") from exc
 
     async def stream(**kwargs):
-        if reason != "empty":
+        if reason not in {"empty", "unconfirmed_source"}:
             yield "不完整"
         await fail()
 
@@ -167,6 +170,7 @@ def test_notice_is_not_a_turn(api, turns, monkeypatch, ws, reason):
         result = client.post("/chat", json=msg).json()
     assert result["kind"] == "fallback" and not result["response"]
     assert ("北京时间零点后再来" in result["notice"]) == (reason == "trial_budget")
+    assert ("编者导读" in result["notice"]) == (reason == "unconfirmed_source")
     assert "private" not in str(result)
     assert client.post("/chat-history/socrates/receipt", json=msg).json() == result
     assert all("user_message" not in row and "assistant_message" not in row for row in db.rows.values())

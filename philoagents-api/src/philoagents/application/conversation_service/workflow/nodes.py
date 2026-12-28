@@ -107,8 +107,12 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         config,
     )
 
+    if not response.tool_calls and not response.content.strip():
+        raise ValueError("Missing model response")
     if portrait and not response.tool_calls:
         body, emotion = visible_reply(response.content)
+        if not body.strip():
+            raise ValueError("Missing visible dialogue")
         response = response.model_copy(update={
             "content": body,
             "response_metadata": {**response.response_metadata, "emotion": emotion},
@@ -122,18 +126,23 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
 
 async def summarize_conversation_node(state: PhilosopherState):
     summary = state.get("summary", "")
-    summary_chain = get_conversation_summary_chain(summary)
-
     messages = state["messages"]
     if state.get("philosopher_id") in PORTRAITS:
         messages = [m for m in messages if not _is_lookup(m)]
-    response = await summary_chain.ainvoke(
-        {
-            "messages": messages,
-            "philosopher_name": state["philosopher_name"],
-            "summary": summary,
-        }
-    )
+    # Summary maintenance is optional. Keep the original messages on failure.
+    try:
+        summary_chain = get_conversation_summary_chain(summary)
+        response = await summary_chain.ainvoke(
+            {
+                "messages": messages,
+                "philosopher_name": state["philosopher_name"],
+                "summary": summary,
+            }
+        )
+        if not response.content.strip():
+            return {}
+    except Exception:
+        return {}
 
     delete_messages = [
         RemoveMessage(id=m.id)

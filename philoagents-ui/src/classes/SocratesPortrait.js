@@ -53,7 +53,12 @@ export default class SocratesPortrait {
   }
 
   syncInscribe() {
-    this.inscribeBtn.hidden = !this.turn?.assistant_message;
+    const canInscribe = !!this.turn?.assistant_message;
+    this.inscribeBtn.hidden = !canInscribe;
+    for (const line of [this.sage, this.player]) {
+      line.title = canInscribe ? '点击对白刻入石板' : '';
+      line.setAttribute('aria-disabled', String(!canInscribe));
+    }
   }
 
   open(input, id = 'socrates') {
@@ -71,7 +76,13 @@ export default class SocratesPortrait {
         const image = new Image();
         image.alt = '';
         if (id === 'confucius' || id === 'keynes') image.style.transform = 'scale(1.045)';
-        image.src = portraitURL(emotion, id);
+        image.onload = () => {
+          if (this.id === id && this.selected === emotion) this.showImage(emotion);
+        };
+        image.onerror = () => {
+          image.hidden = true;
+          if (this.id === id && this.selected === emotion) this.showImage('calm');
+        };
         image.dataset.emotion = emotion;
         art.append(image);
         return image;
@@ -83,7 +94,14 @@ export default class SocratesPortrait {
 
   change(emotion) {
     const selected = emotions.includes(emotion) ? emotion : 'calm';
+    this.selected = selected;
     this.onEmotion?.(selected);
+    const target = this.images.find(image => image.dataset.emotion === selected);
+    if (!target.src) target.src = portraitURL(selected, this.id);
+    this.showImage(target.naturalWidth ? selected : 'calm');
+  }
+
+  showImage(selected) {
     this.images.forEach(image =>
       image.classList.toggle('active', image.dataset.emotion === selected));
   }

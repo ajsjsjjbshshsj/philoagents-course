@@ -20,6 +20,11 @@ function selectiveBloom(renderer, scene, camera, options) {
   const dark = new THREE.Color(0);
   const occluders = new Map();
   return {
+    dispose() {
+      bloom.dispose();
+      lights.dispose();
+      black.dispose();
+    },
     resize(w, h) {
       lights.setSize(Math.ceil(w * options.scale), Math.ceil(h * options.scale));
     },
@@ -83,17 +88,16 @@ function finishPass() {
   });
 }
 
-export function createCinema(renderer, scene, camera) {
+export function createCinema(renderer, scene, camera, profile) {
   const query = new URLSearchParams(location.search);
   const canRender = renderer.extensions.has('EXT_color_buffer_float');
-  const low = navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
-  const quality = query.get('quality');
   const settings = structuredClone(cinema);
-  settings.enabled = canRender && quality !== 'low' && (quality === 'high' || !low);
+  settings.enabled = canRender && profile.post;
+  settings.focus.enabled = !!profile.focus;
   for (const key of ['bloom', 'focus', 'grade']) {
     if (query.get(key) === '0') settings[key].enabled = false;
   }
-  if (!settings.enabled) return { settings, resize() {}, draw: () => renderer.render(scene, camera) };
+  if (!settings.enabled) return { settings, resize() {}, dispose() {}, draw: () => renderer.render(scene, camera) };
 
   const target = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1), samples: 2,
@@ -111,6 +115,11 @@ export function createCinema(renderer, scene, camera) {
   const origin = new THREE.Vector3();
   return {
     settings,
+    dispose() {
+      lights.dispose();
+      for (const pass of composer.passes) pass.dispose?.();
+      composer.dispose();
+    },
     resize() {
       renderer.getDrawingBufferSize(size);
       composer.setSize(size.x, size.y);

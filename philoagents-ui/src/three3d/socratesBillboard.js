@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { nameSprite } from './scene';
 import { LIGHT_LAYER } from './cinemaConfig';
 import { portraitSurface } from './portraitSurface';
 
@@ -43,9 +44,17 @@ export function createBillboard(data, renderer, stone) {
   shadow.renderOrder = 2;
   group.add(shadow);
 
+  let placeholder;
   function update(player) {
     group.rotation.y = Math.atan2(player.x - group.position.x, player.z - group.position.z);
     plane.visible = surface.update(group.rotation.y);
+    if (!plane.visible && surface.failed && !placeholder) {
+      placeholder = nameSprite(data.zh, '点击交谈');
+      placeholder.position.y = 1.55;
+      placeholder.userData.philosopherId = data.id;
+      group.add(placeholder);
+    }
+    if (placeholder) placeholder.visible = !plane.visible;
   }
   function status() {
     return {

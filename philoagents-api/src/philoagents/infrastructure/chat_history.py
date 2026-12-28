@@ -19,6 +19,7 @@ def _collection():
 
 def ensure_indexes() -> None:
     """The history panel always reads one player's one NPC, newest first."""
+    _collection().create_index("expires_at", expireAfterSeconds=0, name="failed_turn_expiry")
     _collection().create_index(
         [
             ("player_id", ASCENDING),
@@ -61,7 +62,8 @@ def save_turn(
         *,
         emotion: str | None = None,
         turn_index: int | None = None,
-) -> None:
+        receipt=None,
+) -> bool:
     """保存一轮完整的玩家与 NPC 对话。"""
 
     document = {
@@ -76,7 +78,10 @@ def save_turn(
         document.update(kind="dialogue", emotion=emotion if emotion in EMOTIONS else "calm")
         if turn_index is not None:
             document["turn_index"] = turn_index
+    if receipt:
+        return receipt.finish({**document, "state": "saved"})
     _collection().insert_one(document)
+    return True
 
 
 def get_turns(

@@ -2,6 +2,7 @@ import { offerTrialStats, beginVisit, sampleFrame } from '../services/trialEvent
 // 哲学小镇 3D 入口：第一人称漫游 + 点击/走近对话。
 // 与 Phaser 版并存：index.html 是 2D 版，3d.html 是本入口，后端接口共用。
 import * as THREE from 'three';
+import { frameBudget, initialTier, profiles, ratioFor, renderLoop } from './quality.js';
 import { createCinema } from './cinema';
 import { buildHall } from './hall';
 import { PHILOSOPHERS } from './philosophers';
@@ -14,7 +15,13 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const quality = $('quality');
+const requested = new URLSearchParams(location.search).get('quality');
+quality.value = Object.hasOwn(profiles, requested) ? requested : 'auto';
+let tier = initialTier(innerWidth, navigator, quality.value);
+const budget = frameBudget();
+let lost = false;
+let drawnFrames = 0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -46,7 +53,7 @@ scene.add(sun.target);
 
 const world = buildWorld(scene);
 const hall = buildHall(scene, world.colliders, canvas.dataset.hallModel, renderer);
-const cinema = createCinema(renderer, scene, camera);
+let cinema = createCinema(renderer, scene, camera, profiles[tier]);
 
 const figures = new Map();
 PHILOSOPHERS.forEach((p) => {
@@ -69,11 +76,27 @@ const keys = new Set();
 const joy = { x: 0, y: 0, active: false };
 
 function resize() {
+  if (lost) return;
+  renderer.setPixelRatio(ratioFor(tier, innerWidth, innerHeight, window.devicePixelRatio));
+  canvas.dataset.quality = tier;
+  budget.reset();
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   cinema.resize();
 }
+function setTier(value) {
+  if (value !== tier) {
+    tier = value;
+    cinema.dispose();
+    cinema = createCinema(renderer, scene, camera, profiles[tier]);
+  }
+  resize();
+}
+quality.onchange = () => {
+  if (!lost) setTier(initialTier(innerWidth, navigator, quality.value));
+  canvas.focus({ preventScroll: true });
+};
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 resize();
@@ -160,6 +183,7 @@ for (const person of PHILOSOPHERS) {
 function goTalk(p) {
   if (active) return;
   if (!started) startRoam();
+  if (lost) return openDialogue(p);
   if (overview) toggleOverview(false);
   const target = new THREE.Vector3(p.pos[0], 1.7, p.pos[1]);
   if (player.pos.distanceTo(target) <= 2.1) {
@@ -386,7 +410,7 @@ $('start-btn').addEventListener('click', startRoam);
 
 // ---------- 主循环 ----------
 let nearest = null;
-const clock = new THREE.Clock();
+let t = 0;
 const overviewPos = new THREE.Vector3(0, 46, 46);
 const camTarget = new THREE.Vector3();
 
@@ -418,11 +442,8 @@ function collide(pos) {
   });
 }
 
-function tick() {
-  requestAnimationFrame(tick);
-  sampleFrame(started && !active && !directory.open && !overview);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const t = clock.elapsedTime;
+function tick(time, dt) {
+  t += dt;
 
   // 环境过渡（日间 <-> 黄昏）
   if (envT < 1) {
@@ -550,16 +571,54 @@ function tick() {
   if ($('objective').textContent !== objective) $('objective').textContent = objective;
   if (overview) renderer.render(scene, camera);
   else cinema.draw(figures.get(subject.id).group.position);
+  drawnFrames++;
+  const roaming = started && !active && !directory.open && !overview;
+  sampleFrame(roaming);
+  if (quality.value === 'auto' && roaming) {
+    const next = budget.sample(time, tier);
+    if (next !== tier) setTier(next);
+  } else budget.reset();
 }
+const loop = renderLoop(tick,
+  () => active || directory.open || !started ? 15 : profiles[tier].fps,
+  requestAnimationFrame.bind(window), cancelAnimationFrame.bind(window));
+function syncRendering() {
+  keys.clear();
+  joyEnd();
+  dragging = null;
+  budget.reset();
+  loop.setActive(!document.hidden && !lost);
+}
+document.addEventListener('visibilitychange', syncRendering);
+canvas.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  lost = true;
+  autoWalk = null;
+  $('scene-status').hidden = false;
+  syncRendering();
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  lost = false;
+  $('scene-status').hidden = true;
+  cinema.dispose();
+  if (quality.value !== 'auto') tier = quality.value;
+  cinema = createCinema(renderer, scene, camera, profiles[tier]);
+  renderer.shadowMap.needsUpdate = true;
+  resize();
+  syncRendering();
+});
 applyEnv(DAY);
-tick();
+syncRendering();
 
 // 供自动化验证读取的最小状态（不含任何敏感信息）
 window.__philo3d = {
   get started() { return started; },
   get activeId() { return active ? active.id : null; },
   get direction() { return [player.yaw, player.pitch]; },
-  cinema: cinema.settings,
+  get cinema() { return cinema.settings; },
+  get quality() { return tier; },
+  get rendering() { return loop.running; },
+  get frames() { return drawnFrames; },
   get portrait() { return socrates.status(); },
   portraitOf(id) { return figures.get(id)?.status(); },
   get playerPos() { return [player.pos.x, player.pos.z]; },

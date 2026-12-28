@@ -68,8 +68,12 @@ for speaker in PORTRAITS:
             candidate = Path("candidate.yaml")
             candidate.write_text(config)
             # Inject an asset mismatch after routing to the new API.
+            # Keep the expected revision correct so this tests the byte check.
+            wrong_assets = root / "expected" / rid
+            wrong_assets.mkdir(parents=True)
+            (wrong_assets / "3d.html").write_text("stale")
             try:
-                release.switch(candidate, old, slot, routes, root / "site", "local")
+                release.switch(candidate, old, slot, routes, wrong_assets, "local")
             except RuntimeError as exc:
                 assert "Published bytes differ" in str(exc), str(exc)
             else:

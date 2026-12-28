@@ -2,7 +2,7 @@ import { offerTrialStats, beginVisit, sampleFrame } from '../services/trialEvent
 // 哲学小镇 3D 入口：第一人称漫游 + 点击/走近对话。
 // 与 Phaser 版并存：index.html 是 2D 版，3d.html 是本入口，后端接口共用。
 import * as THREE from 'three';
-import { frameBudget, initialTier, profiles, ratioFor, renderLoop, softwareRenderer } from './quality.js';
+import { frameBudget, frameFence, initialTier, profiles, ratioFor, renderLoop, softwareRenderer } from './quality.js';
 import { createCinema } from './cinema';
 import { buildHall } from './hall';
 import { PHILOSOPHERS } from './philosophers';
@@ -22,9 +22,19 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 const software = softwareRenderer(renderer.getContext());
 let tier = initialTier(innerWidth, navigator, quality.value, software);
 const budget = frameBudget();
+const fence = software ? frameFence(renderer.getContext()) : null;
+let requestedTier = null;
+function shadows() {
+  return software ? tier === 'high' : tier !== 'low';
+}
+function activeProfile() {
+  // Preserve high-quality grading on software WebGL, use a single pass for
+  // standard and below. Resolution still differs between all four tiers.
+  return software ? { ...profiles[tier], post: tier === 'high', software } : profiles[tier];
+}
 let lost = false;
 let drawnFrames = 0;
-renderer.shadowMap.enabled = tier !== 'low';
+renderer.shadowMap.enabled = shadows();
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -42,7 +52,8 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight(DAY.sunColor, DAY.sunIntensity);
 sun.position.copy(DAY.sunPos);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+const shadowSize = software ? 1024 : 2048;
+sun.shadow.mapSize.set(shadowSize, shadowSize);
 sun.shadow.camera.left = -48;
 sun.shadow.camera.right = 48;
 sun.shadow.camera.top = 48;
@@ -55,7 +66,7 @@ scene.add(sun.target);
 
 const world = buildWorld(scene);
 const hall = buildHall(scene, world.colliders, canvas.dataset.hallModel, renderer);
-let cinema = createCinema(renderer, scene, camera, profiles[tier]);
+let cinema = createCinema(renderer, scene, camera, activeProfile());
 
 const figures = new Map();
 PHILOSOPHERS.forEach((p) => {
@@ -97,15 +108,20 @@ function resize() {
 function setTier(value) {
   if (value !== tier) {
     tier = value;
-    renderer.shadowMap.enabled = tier !== 'low';
+    renderer.shadowMap.enabled = shadows();
     renderer.shadowMap.needsUpdate = true;
-    cinema.dispose();
-    cinema = createCinema(renderer, scene, camera, profiles[tier]);
+    const profile = activeProfile();
+    if (cinema.settings.enabled || profile.post) {
+      cinema.dispose();
+      cinema = createCinema(renderer, scene, camera, profile);
+    }
   }
   resize();
 }
 quality.onchange = () => {
-  if (!lost) setTier(initialTier(innerWidth, navigator, quality.value, software));
+  // Coalesce selection changes and release old resources only once the
+  // previous draw has finished. Keep the native select handler inexpensive.
+  requestedTier = initialTier(innerWidth, navigator, quality.value, software);
   canvas.focus({ preventScroll: true });
 };
 window.addEventListener('resize', resize);
@@ -494,7 +510,12 @@ function collide(pos) {
   });
 }
 
-function tick(time, dt) {
+function tick(time, dt, walkDt) {
+  if (requestedTier) {
+    if (requestedTier !== tier) setTier(requestedTier);
+    else budget.reset();
+    requestedTier = null;
+  }
   t += dt;
 
   // 环境过渡（日间 <-> 黄昏）
@@ -570,7 +591,7 @@ function tick(time, dt) {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         player.yaw += diff * Math.min(1, dt * 3.2);
-        player.pos.add(to.normalize().multiplyScalar(Math.min(dist, 6.4 * dt)));
+        player.pos.add(to.normalize().multiplyScalar(Math.min(dist, 6.4 * walkDt)));
       }
     }
     collide(player.pos);
@@ -636,11 +657,17 @@ function tick(time, dt) {
     const next = budget.sample(time, tier);
     if (next !== tier) setTier(next);
   } else budget.reset();
+  return true;
 }
-const loop = renderLoop(tick,
-  () => !started ? 6 : software && tier === 'low' && !keys.size && !dragging &&
-    !joy.active && !autoWalk && envT === 1 && !overview ? 8 : profiles[tier].fps,
-  requestAnimationFrame.bind(window), cancelAnimationFrame.bind(window));
+function frameRate() {
+  if (requestedTier) return 60;
+  if (!started) return software ? 3 : 6;
+  if (!software) return profiles[tier].fps;
+  const idle = !keys.size && !dragging && !joy.active && !autoWalk && envT === 1 && !overview;
+  return idle ? 5 : 24;
+}
+const loop = renderLoop(tick, frameRate,
+  requestAnimationFrame.bind(window), cancelAnimationFrame.bind(window), fence);
 function syncRendering() {
   keys.clear();
   joyEnd();
@@ -655,6 +682,7 @@ document.addEventListener('visibilitychange', syncRendering);
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();
   lost = true;
+  fence?.clear();
   autoWalk = null;
   $('scene-status').hidden = false;
   syncRendering();
@@ -664,7 +692,8 @@ canvas.addEventListener('webglcontextrestored', () => {
   $('scene-status').hidden = true;
   cinema.dispose();
   if (quality.value !== 'auto') tier = quality.value;
-  cinema = createCinema(renderer, scene, camera, profiles[tier]);
+  renderer.shadowMap.enabled = shadows();
+  cinema = createCinema(renderer, scene, camera, activeProfile());
   renderer.shadowMap.needsUpdate = true;
   resize();
   syncRendering();

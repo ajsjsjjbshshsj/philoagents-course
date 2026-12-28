@@ -89,7 +89,11 @@ body {
     font-family: "Songti SC", SimSun, "Microsoft YaHei", sans-serif;
     -webkit-user-select: text; user-select: text;
 }
-.history-messages > .history-line { flex: none; }
+.history-messages > .history-line, .history-sources { flex: none; }
+.history-sources { padding: 2px 8px 8px; color: #dcc398; font: 14px/1.5 system-ui; }
+.history-sources summary { cursor: pointer; }
+.history-sources p { margin: 6px 0; overflow-wrap: anywhere; }
+.history-sources small { color: #d1bc9f; }
 .history-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .history-head h3 { margin: 0; font-size: 17px; font-weight: normal; letter-spacing: .08em; color: #efd6a5; }
 .history-head button {

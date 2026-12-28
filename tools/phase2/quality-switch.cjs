@@ -1,0 +1,42 @@
+// Keep the browser at a fixed size and use the native select, including its
+// pointer/keyboard path. Separate UI response from presenting new WebGL frames.
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+const origin = 'http://127.0.0.1:' + (Number(process.env.PHILO_SANDBOX_PORT) || 18962);
+async function check() {
+  const browser = await chromium.launch({channel:'chrome',
+    args:['--enable-unsafe-swiftshader', '--use-angle=swiftshader']});
+  try {
+    const page = await browser.newPage({viewport:{width:1920,height:1072}});
+    page.setDefaultTimeout(45000);
+    await page.route('**/*', route => route.request().url().startsWith(origin + '/') ?
+      route.continue() : route.abort());
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(origin + '/3d.html');
+    assert.match(await page.innerText('#start-btn'), /本地模拟回复/);
+    await page.click('#start-btn');
+    await page.waitForFunction(() => window.__philo3d?.frames > 3);
+    const dropdown = page.locator('#quality');
+    const rows = [];
+    for (let round = 0; round < 2; round++) {
+      for (const tier of ['high','standard','mobile','low','auto']) {
+        const expected = tier === 'auto' ? 'low' : tier;
+        const t = performance.now();
+        await dropdown.click();
+        const click = performance.now();
+        await page.keyboard.press('Escape');
+        await dropdown.selectOption(tier);
+        const selected = performance.now();
+        const last = await page.evaluate(() => window.__philo3d.frames);
+        await page.waitForFunction(({last,expected}) => window.__philo3d.frames > last + 1 &&
+          window.__philo3d.quality === expected, {last,expected});
+        rows.push([tier, Math.round(click-t), Math.round(selected-click), Math.round(performance.now()-t)]);
+        console.log(...rows.at(-1));
+        assert.equal(await dropdown.inputValue(), tier);
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+}
+check().catch(e => { console.error(e); process.exitCode = 1; });

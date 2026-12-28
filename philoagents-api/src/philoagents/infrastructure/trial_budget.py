@@ -5,6 +5,7 @@ import json
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
+from threading import Lock
 
 import httpx
 
@@ -180,15 +181,43 @@ def check_storage():
         change(day(), 0)
 
 
+# Reuse the metered transport for successive generations in this worker.
+# Hold and settlement are still constructed independently for each request.
+_client_lock = Lock()
+_clients = None
+
+
+def _metered_clients():
+    global _clients
+    with _client_lock:
+        if _clients is None:
+            limits = httpx.Limits(max_connections=32, max_keepalive_connections=8, keepalive_expiry=30)
+            _clients = (
+                httpx.Client(transport=Metered(limits=limits), timeout=60),
+                httpx.AsyncClient(transport=AsyncMetered(limits=limits), timeout=60),
+            )
+        return _clients
+
+
+async def close_clients():
+    global _clients
+    with _client_lock:
+        clients, _clients = _clients, None
+    if clients:
+        clients[0].close()
+        await clients[1].aclose()
+
+
 def model_options():
     if not DB:
         if settings.TRIAL_BUDGET_REQUIRED:
             raise RuntimeError("Budget ledger is required")
         return {}
+    sync, asynchronous = _metered_clients()
     return dict(
         max_tokens=OUTPUT,
         stream_usage=True,
         max_retries=0,
-        http_client=httpx.Client(transport=Metered(), timeout=60),
-        http_async_client=httpx.AsyncClient(transport=AsyncMetered(), timeout=60),
+        http_client=sync,
+        http_async_client=asynchronous,
     )

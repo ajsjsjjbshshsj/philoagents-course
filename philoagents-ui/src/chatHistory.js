@@ -147,6 +147,23 @@ export function createHistoryPanel(scene, portrait = null) {
             for (const turn of turns) {
                 if (turn.user_message) addBubble('我', turn.user_message, true, turn);
                 addBubble(npcName, turn.assistant_message, false, turn);
+                if (portrait && turn.sources?.length) {
+                    const details = document.createElement('details');
+                    details.className = 'history-sources';
+                    const summary = document.createElement('summary');
+                    summary.textContent = '本轮检索资料';
+                    details.append(summary);
+                    const titles = new Set(turn.sources.map(source => source.reference));
+                    for (const title of titles) {
+                        const line = document.createElement('p');
+                        line.textContent = title;
+                        details.append(line);
+                    }
+                    const note = document.createElement('small');
+                    note.textContent = '这些资料供模型参考，回答由 AI 生成，可能与原文有出入。';
+                    details.append(note);
+                    messages.append(details);
+                }
             }
 
             messages.scrollTop = messages.scrollHeight;

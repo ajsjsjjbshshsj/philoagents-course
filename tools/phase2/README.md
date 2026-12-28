@@ -20,6 +20,7 @@ $env:NODE_PATH=(Resolve-Path philoagents-admin/web/node_modules)
 node tools/phase2/check.cjs
 node tools/phase2/reliability.cjs
 node tools/phase2/responsiveness.cjs
+node tools/phase2/quality-switch.cjs
 node tools/phase2/visitors.cjs
 $env:MONGO_URI='mongodb://127.0.0.1:27962/?directConnection=true'
 $env:MONGO_DB_NAME='phase2_local'
@@ -29,7 +30,7 @@ python -m philoagents.infrastructure.trial_report ([datetime]::UtcNow.AddHours(8
 
 脚本验证统计拒绝与授权、过期会话续期、札记增删改、重开、未完问题、十轮回复、关系升级、1080×1440 图片下载、模拟 Web Share 和另一位哲学家的 HTTP 对话。Web Share 用桩函数代替，不会对外分享。报表中检查 ten_turns、card、save_click 和 share_resolved。模拟跨日和记忆注入由 philoagents-api/tests/test_companions.py 验证。
 
-后三个脚本分别验证画质与断线恢复、强制 SwiftShader 的自动画质与输入响应、十二位角色的交互回归。计时单位为毫秒，包含浏览器等待控件可操作的时间。记录同机多次结果，单独比较走近、聚焦、输入和开关面板。对话期间绘制帧数应保持不变。模拟慢帧、后台切换、图片失败和断线只影响本地测试页面。浏览器视口切换不代表手机真机验收。
+后四个脚本分别验证画质与断线恢复、强制 SwiftShader 的自动画质与输入响应、两轮手动画质切换、十二位角色的交互回归。quality-switch.cjs 的三列计时分别为点击选择器、关闭下拉并选档、从点击开始到选档后观察到两次绘制的总耗时。visitors.cjs 使用模拟书目检查资料的展示，真实检索需另测。计时单位为毫秒，包含浏览器等待控件可操作的时间。记录同机多次结果，单独比较走近、聚焦、输入和开关面板。对话期间绘制帧数应保持不变。模拟慢帧、后台切换、图片失败和断线只影响本地测试页面。浏览器视口切换不代表手机真机验收。
 
 ## 存储和规则
 

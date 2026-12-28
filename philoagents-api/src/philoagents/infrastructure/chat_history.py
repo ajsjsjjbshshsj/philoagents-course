@@ -62,6 +62,7 @@ def save_turn(
         *,
         emotion: str | None = None,
         turn_index: int | None = None,
+        sources: list[dict] | None = None,
         receipt=None,
 ) -> bool:
     """保存一轮完整的玩家与 NPC 对话。"""
@@ -76,6 +77,8 @@ def save_turn(
 
     if philosopher_id in PORTRAITS:
         document.update(kind="dialogue", emotion=emotion if emotion in EMOTIONS else "calm")
+        if sources:
+            document["sources"] = sources
         if turn_index is not None:
             document["turn_index"] = turn_index
     if receipt:
@@ -105,6 +108,7 @@ def get_turns(
                 "emotion": 1,
                 "kind": 1,
                 "turn_index": 1,
+                "sources": 1,
                 "created_at": 1,
             },
         )

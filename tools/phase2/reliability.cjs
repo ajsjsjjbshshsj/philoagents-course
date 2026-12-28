@@ -124,10 +124,28 @@ async function test() {
     await page.click('.book-toggle');
     await page.locator('.companion-book').getByText(/陌生人 · 2/).waitFor();
     await page.click('.companion-book header button');
+    async function visit(id) {
+      await page.click('#choose');
+      await page.click('#visitors button[data-person="' + id + '"]');
+      await input.waitFor();
+      assert.equal(await page.evaluate(() => window.__philo3d.activeId), id);
+    }
     await send('outbound');
     await page.getByText(/这句话没有保存/).waitFor();
     assert.equal(await input.inputValue(), text);
     assert.equal(await input.isEditable(), true);
+    const unsent = '未保存以后编辑的草稿。';
+    await input.fill(unsent);
+    await page.keyboard.press('Escape');
+    await visit('plato');
+    assert.equal(await input.inputValue(), '');
+    await page.click('.socrates .close-btn');
+    await visit('socrates');
+    assert.equal(await input.inputValue(), unsent);
+    assert.match(await sage.innerText(), /这句话没有保存/);
+    assert.equal(await page.locator('.socrates-send').innerText(), '发送');
+    assert.equal(receipts.length, 2);
+    assert.equal(await page.evaluate(() => window.sent), 2);
     offline = true;
     await send('outbound');
     await page.getByText(/暂时无法确认是否保存/).waitFor();
@@ -136,12 +154,6 @@ async function test() {
     const revised = '我想改问勇气和诚实的关系。';
     await input.fill(revised);
     await page.keyboard.press('Escape');
-    async function visit(id) {
-      await page.click('#choose');
-      await page.click('#visitors button[data-person="' + id + '"]');
-      await input.waitFor();
-      assert.equal(await page.evaluate(() => window.__philo3d.activeId), id);
-    }
     await visit('plato');
     assert.equal(await input.inputValue(), '');
     assert(!(await sage.innerText()).includes('确认是否保存'));

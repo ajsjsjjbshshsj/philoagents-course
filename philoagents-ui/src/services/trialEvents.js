@@ -1,4 +1,4 @@
-import { authHeaders } from './session.js';
+import { authHeaders, getSession } from './session.js';
 import { httpBaseUrl } from './apiBase.js';
 
 // Only the 3D entry initializes a visit. No offline queue or tracking cookies.
@@ -38,12 +38,17 @@ export async function track(name, speaker, firstMs, fps) {
       visit, device, event_id: crypto.randomUUID(), name, speaker,
       first_ms: firstMs, fps,
     });
-    await fetch(httpBaseUrl() + '/events', {
+    const send = async () => fetch(httpBaseUrl() + '/events', {
       method: 'POST', headers: await authHeaders(), body,
       keepalive: true, referrerPolicy: 'no-referrer', signal: globalThis.AbortSignal?.timeout?.(4000)
     });
+    // A stale signed session otherwise loses the enter event and the whole funnel.
+    if ((await send()).status === 401) {
+      await getSession(true);
+      await send();
+    }
   } catch {
-    // Telemetry is expendable. Never block gameplay or retry a failed request.
+    // Telemetry is expendable. Never block gameplay or retry transport errors.
   }
 }
 

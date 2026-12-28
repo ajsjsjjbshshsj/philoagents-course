@@ -2,7 +2,7 @@
 
 ## 采集边界
 
-只统计 3D 入口。构建变量 PHILOAGENTS_ANALYTICS=1、后端 ANALYTICS_ENABLED=true、有效 SESSION_SECRET 和玩家当次主动勾选需要同时满足。发布工作流的 analytics 选项同步两个开关，默认关闭。DNT 或 GPC 开启时不呈现勾选项。未勾选无需额外请求，2D 入口不启动统计。采集异常不重试，事件可能丢失。
+只统计 3D 入口。构建变量 PHILOAGENTS_ANALYTICS=1、后端 ANALYTICS_ENABLED=true、有效 SESSION_SECRET 和玩家当次主动勾选需要同时满足。发布工作流的 analytics 选项同步两个开关，默认关闭。DNT 或 GPC 开启时不呈现勾选项。未勾选无需额外请求，2D 入口不启动统计。仅会话拒绝（401）时续签并用同一事件 ID 重发一次，其他采集异常不重试，事件可能丢失。
 
 POST /events 使用签名会话，独立限制每个玩家每个限流窗口 60 次。服务器写入独立的 MongoDB trial_events 集合。时间取服务器时间，actor 由会话玩家 ID 做带密钥、独立用途前缀的 HMAC 得到。原始玩家 ID、聊天正文、IP、浏览器 UA、分享对象和卡片图片不进入该集合。ID 仅做假名化，同一玩家的多次访问仍可关联。事件以玩家及随机事件 ID 去重。TTL 设置为 30 天，实际删除由 MongoDB 异步执行。基础对话存档与运维日志有各自的数据范围。
 

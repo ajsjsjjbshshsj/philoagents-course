@@ -45,6 +45,7 @@ module.exports = {
             cleanOnceBeforeBuildPatterns: [path.join(__dirname, "dist/**/*")]
         }),
         new webpack.DefinePlugin({
+            __TRIAL_STATS__: JSON.stringify(process.env.PHILOAGENTS_ANALYTICS === '1'),
             "typeof CANVAS_RENDERER": JSON.stringify(true),
             "typeof WEBGL_RENDERER": JSON.stringify(true),
             "typeof WEBGL_DEBUG": JSON.stringify(true),

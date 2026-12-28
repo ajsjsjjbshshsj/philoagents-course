@@ -5,9 +5,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from opik.integrations.langchain import OpikTracer
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, UUID4, ValidationError
 
-from . import analytics
+from . import analytics, companions
 from .trial_budget import check_storage
 from .chat_history import ensure_indexes, get_turns, open_portrait, open_socrates, save_turn
 from .opik_utils import configure, tracing_enabled
@@ -97,6 +97,7 @@ def health():
 
 
 class ChatMessage(BaseModel):
+    companion_key: UUID4 | None = None
     message: str = Field(min_length=1, max_length=settings.MAX_MESSAGE_CHARS)
     philosopher_id: str = Field(min_length=1, max_length=64)
     # Only honoured while SESSION_SECRET is unset; an authenticated caller's identity comes
@@ -205,6 +206,21 @@ async def portrait_opening(philosopher_id: str, payload: SessionRequest, request
     return turn
 
 
+@app.post("/companions/{speaker}")
+async def manage_companion(speaker: str, payload: companions.Command, request: Request):
+    player = resolve_player_id(request, payload.player_id)
+    if speaker not in PORTRAITS:
+        raise HTTPException(status_code=404, detail="Unknown portrait")
+    too_much(f"companion:{player}", 60)
+    identity = companions.profile_id(player, speaker, payload.companion_key)
+    try:
+        return await asyncio.to_thread(companions.command, identity, payload)
+    except companions.Conflict:
+        raise HTTPException(status_code=409, detail="记录已更新，请重新打开")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.post("/chat")
 async def chat(chat_message: ChatMessage, request: Request):
     player_id = resolve_player_id(request, chat_message.player_id)
@@ -214,7 +230,12 @@ async def chat(chat_message: ChatMessage, request: Request):
         philosopher_factory = PhilosopherFactory()
         philosopher = philosopher_factory.get_philosopher(chat_message.philosopher_id)
 
+        identity = (
+            companions.profile_id(player_id, philosopher.id, chat_message.companion_key)
+            if philosopher.id in PORTRAITS else None
+        )
         response, state = await get_response(
+            companion_id=identity,
             messages=chat_message.message,
             philosopher_id=philosopher.id,
             philosopher_name=philosopher.name,
@@ -234,6 +255,9 @@ async def chat(chat_message: ChatMessage, request: Request):
             response,
             **meta,
         )
+        meta.update(await asyncio.to_thread(
+            companions.after_turn, identity, chat_message.message, response
+        ))
         return {"response": response, **meta}
     except Exception as e:
         raise to_http_error(e)
@@ -313,7 +337,12 @@ async def websocket_chat(websocket: WebSocket):
                 # Use streaming response instead of get_response
                 meta = {}
                 parser = EmotionStream() if philosopher.id in PORTRAITS else None
+                identity = (
+                    companions.profile_id(player_id, philosopher.id, payload.companion_key)
+                    if philosopher.id in PORTRAITS else None
+                )
                 response_stream = get_streaming_response(
+                    companion_id=identity,
                     turn_meta=meta,
                     messages=payload.message,
                     philosopher_id=philosopher.id,
@@ -351,6 +380,9 @@ async def websocket_chat(websocket: WebSocket):
                         full_response,
                         **meta,
                     )
+                    meta.update(await asyncio.to_thread(
+                        companions.after_turn, identity, payload.message, full_response
+                    ))
 
                 await websocket.send_json(
                     {"response": full_response, "streaming": False, **meta}

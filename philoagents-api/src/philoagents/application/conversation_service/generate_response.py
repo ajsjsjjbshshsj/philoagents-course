@@ -61,8 +61,13 @@ async def shutdown_workflow_graph() -> None:
     _tracing_callbacks.clear()
 
 
-def _thread_config(thread_id: str) -> dict:
-    return {"configurable": {"thread_id": thread_id}, "callbacks": _tracing_callbacks}
+def _thread_config(thread_id: str, companion_id: str | None = None) -> dict:
+    # Never pass private notebook context to the application's optional Opik tracer.
+    config = {"configurable": {"thread_id": thread_id}, "callbacks": _tracing_callbacks}
+    if companion_id:
+        config["configurable"]["companion_id"] = companion_id
+        config["callbacks"] = []
+    return config
 
 
 async def _turn_input(graph, config, philosopher_id, messages):
@@ -95,6 +100,7 @@ async def get_response(
     philosopher_context: str,
     new_thread: bool = False,
     player_id:str="local",
+    companion_id: str | None = None,
 ) -> tuple[str, PhilosopherState]:
     """Run a conversation through the workflow graph.
 
@@ -117,7 +123,10 @@ async def get_response(
 
     try:
         graph = await get_compiled_graph()
-        config = _thread_config(_thread_id(player_id, philosopher_id, new_thread))
+        config = _thread_config(
+            _thread_id(player_id, philosopher_id, new_thread),
+            companion_id if philosopher_id in PORTRAITS else None,
+        )
 
         output_state = await graph.ainvoke(
             input={
@@ -147,6 +156,7 @@ async def get_streaming_response(
     new_thread: bool = False,
     player_id:str="local",
     turn_meta: dict | None = None,
+    companion_id: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """Run a conversation through the workflow graph with streaming response.
 
@@ -167,7 +177,10 @@ async def get_streaming_response(
     """
     try:
         graph = await get_compiled_graph()
-        config = _thread_config(_thread_id(player_id, philosopher_id, new_thread))
+        config = _thread_config(
+            _thread_id(player_id, philosopher_id, new_thread),
+            companion_id if philosopher_id in PORTRAITS else None,
+        )
 
         dialogue = DialogueStream() if philosopher_id in PORTRAITS else None
         async for mode, chunk in graph.astream(

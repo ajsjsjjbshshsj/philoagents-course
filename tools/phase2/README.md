@@ -1,0 +1,56 @@
+# 第二阶段本地验证
+
+从仓库根目录运行。需要 Docker、Node、Chrome、装好 API 依赖的 Python 环境和已安装依赖的 UI。离线验证只使用回环地址，文末真实模型模式另需百炼 API。MongoDB 为临时容器，停止后数据丢失。请勿填写真实个人资料。
+
+```powershell
+docker run --rm -d --name philo-phase2-local-test -p 127.0.0.1:27962:27017 --memory=700m mongo:7.0.48 mongod --wiredTigerCacheSizeGB 0.25
+$env:PHILOAGENTS_ANALYTICS='1'
+npm.cmd --prefix philoagents-ui run build-nolog
+$env:PYTHONPATH=(Resolve-Path philoagents-api/src)
+$env:PYTHONUTF8='1'
+python tools/phase2/sandbox.py
+```
+
+浏览器访问 [本地 3D 入口](http://127.0.0.1:18962/3d.html)。固定模拟回复用于稳定复现问题提取。走真实会话、LangGraph、MongoDB 和 WebSocket，不调用远程聊天或向量模型。测试库没有知识索引，健康检查会显示检索降级。
+
+在另一终端运行以下命令，NODE_PATH 指向已安装 playwright-core 的 node_modules 目录。可选环境变量 PHASE2_SCREEN 指定札记截图文件路径。
+
+```powershell
+$env:NODE_PATH=(Resolve-Path philoagents-admin/web/node_modules)
+node tools/phase2/check.cjs
+$env:MONGO_URI='mongodb://127.0.0.1:27962/?directConnection=true'
+$env:MONGO_DB_NAME='phase2_local'
+$env:PYTHONPATH=(Resolve-Path philoagents-api/src)
+python -m philoagents.infrastructure.trial_report ([datetime]::UtcNow.AddHours(8).ToString('yyyy-MM-dd'))
+```
+
+脚本验证统计拒绝与授权、过期会话续期、札记增删改、重开、未完问题、十轮回复、关系升级、1080×1440 图片下载、模拟 Web Share 和另一位哲学家的 HTTP 对话。Web Share 用桩函数代替，不会对外分享。报表中检查 ten_turns、card、save_click 和 share_resolved。模拟跨日和记忆注入由 philoagents-api/tests/test_companions.py 验证。
+
+## 存储和规则
+
+- 3D 界面为每个浏览器生成独立随机标识。后端用玩家、角色和标识的组合摘要访问 companion_profiles。换浏览器或清除站点存储无法恢复，旧版接口可不传标识。跨标签页写入以 revision 检查冲突。
+- 札记引用默认关闭。每人每角色最多 5 条，每条 120 字符，按相关词或明确回忆请求最多选 2 条。札记不进公共知识库、统计事件或图消息列表。开启后，选中的内容随对话发给模型。删除札记不会清除过去的对白和摘要。重置对话图与清空札记相互独立。
+- 关系由后端在成功保存后计算。有效内容、观点、带理由的反驳分别计 1、2、3 分，取最高。按北京时间每角色每天 24 分封顶，最近 32 个已计分内容指纹去重。规则是启发式，不能判断事实真伪或识别所有粘贴内容。0、20、50、100、200 分分别对应陌生人、相识、熟人、知己、思想同伴，逐级增加可选话题。玩家表达观点时，按阶段侧重澄清、交换选择、构造反例、袒露两难和共同修改主张。
+- 日常回复目标为一两句。明确换话题或提出独立问题时，只在本轮提示中省略旧对话和摘要。追问、回忆和续聊保留原上下文。
+- 从第三个获分回合起，优先选取本轮对白中的完整问句。第四个获分回合起，即使整轮都是陈述句，也可在札记中看到标为「留给自己的问题」的备选题。它由本地规则按话题匹配，不会插入哲学家对白。主动询问记忆时不出题。选择「今天略过」后按北京时间当日不再提示。每角色每天最多保存一次，保留一条，次日重新对话时提示。玩家选择「接着聊」后保留输入框中预填的引文并补上回答，成功发送才消除。也可直接放下。未完问题独立于札记引用开关，清空札记会一并清除问题，保留关系。
+- 关闭时先在服务终端按 Ctrl+C，确认不再需要临时数据后运行 `docker stop philo-phase2-local-test`。
+
+## 本机真实模型预览
+
+与模拟服务共用 18962 端口，一次只启动一个。沿用上面的前端构建和临时 MongoDB，数据库名为 phase2_live。运行下列命令前请确认已安装本地向量模型依赖、备有英文索引预览容器和 BGE-M3 缓存。示例路径对应本机的多个 Windows 工作树。其他环境需替换虚拟环境、模型缓存、配置文件和账本路径，账本请放在仓库以外。
+
+```powershell
+docker start philo-english-preview
+$env:PYTHONPATH = (Resolve-Path philoagents-api/src)
+$env:PYTHONUTF8 = '1'
+$env:PHASE2_ENV = (Resolve-Path ../philoagents-course/philoagents-api/.env)
+$env:PHASE2_CACHE = (Resolve-Path ../philoagents-socrates-3d/philoagents-api/.knowledge-cache)
+$env:PHASE2_LEDGER = Join-Path (Resolve-Path ../.socrates-3d-checks) 'phase2-live.sqlite3'
+$py = (Resolve-Path ../philoagents-course/philoagents-api/.venv/Scripts/python.exe)
+& $py tools/phase2/copy_index.py
+if ($LASTEXITCODE -eq 0) { & $py tools/phase2/live.py }
+```
+
+copy_index.py 只从回环地址 37242 上的 socrates3d_preview 复制生效的英文文献、向量及清单到 27962，不接触旧对话。服务启动时用“德尔斐的神谕”预热本地检索。检查 /health 返回 local、12 和 ready，再打开 3D 入口，确认按钮显示“真实对话”。
+
+Qwen 通过百炼 API 调用，会收到模型上下文，包括相关文献、对话和允许引用的札记。仅使用测试资料。密钥从 PHASE2_ENV 指向的文件读取，前端不需要密钥。试玩服务单独使用本机 SQLite 账本，每个北京时间自然日按项目费率限制 1 元，未计入生产服务器账本。预览期间页面保持本机可用，结束请在终端按 Ctrl+C。离线脚本 check.cjs 会在付费预览页面拒绝执行。

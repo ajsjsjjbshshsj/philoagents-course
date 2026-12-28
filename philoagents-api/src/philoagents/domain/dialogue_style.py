@@ -38,6 +38,8 @@ def independent(text):
 
 
 def brevity(text):
+    if re.search(r"依据的作品|出处|根据哪|出自哪|引用|文献|原文|cite your sources", text, re.I):
+        return "用两三句讲清关键条件和出处，最多120字。不要为了简短省略限制条件。"
     if _DETAIL.search(text):
         return "对方想听细节。只展开一个要点，最多四句，不超过120字。"
     return "只回应最重要的一点。一两句，通常20到45字，最多60字。说完就停，不另加总结。"

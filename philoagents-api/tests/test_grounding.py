@@ -1,0 +1,82 @@
+import asyncio
+from unittest.mock import AsyncMock
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+from philoagents.application.conversation_service.turn_evidence import collect
+from philoagents.application.conversation_service.workflow import nodes
+from philoagents.application.rag import english
+from philoagents.application.rag.readings import READINGS, reading_for
+from philoagents.domain.dialogue_style import brevity
+
+
+@pytest.mark.parametrize("speaker,query,condition", [
+    ("socrates", "神谕与自知", "柏拉图"),
+    ("plato", "洞穴里那些影子", "幼年"),
+    ("aristotle", "勇气和恐惧有怎样的关系？", "信心"),
+    ("confucius", "政令能让人知耻吗？", "齐之以礼"),
+    ("newton", "怎么用棱镜研究白光的颜色？", "单色光"),
+    ("hegel", "相互承认和自由", "片面"),
+    ("marx", "必要劳动的含义？", "劳动力价值"),
+    ("nietzsche", "如何理解永恒回归？", "假设"),
+    ("turing", "图灵测试能证明有意识么？", "误判"),
+    ("von-neumann", "Can zero-sum games have pure equilibria?", "鞍点"),
+    ("kant", "普遍法则可有例外？", "许诺"),
+    ("keynes", "充分就业会自动实现吗？", "需求不足"),
+])
+def test_topic_scope_and_qualifications(speaker, query, condition):
+    note = reading_for(speaker, query)
+    assert condition in note.summary
+    assert note.url.startswith("https://")
+    for other in READINGS.keys() - {speaker}:
+        assert reading_for(other, query) is None
+    assert reading_for(speaker, "我今天心情不好，能聊聊吗？") is None
+
+
+def test_evidence_is_public_and_scoped():
+    with collect("newton") as evidence:
+        evidence.add_reading("plato", READINGS["plato"])
+        evidence.add_reading("newton", READINGS["kant"])
+        assert not evidence.sources
+        for url in ["https://classics.mit.edu.fake.org/a", "https://classics.mit.edu/a?q=private",
+                    "file:///private", "javascript:alert(0)"]:
+            evidence.add({"source": url, "philosopher_id": "newton"}, "Book")
+        assert evidence.sources == [{"reference": "Book"}]
+    assert "解读" in english.reference(dict(title="Test", section="Two",
+                                          source="https://plato.stanford.edu/entries/test/"))
+    assert "条件" in brevity("能讲清楚出处吗？")
+
+
+def test_followup_lookup_keeps_first_evidence_until_final_response(monkeypatch):
+    chain = AsyncMock()
+    request = AIMessage(content="", tool_calls=[dict(name="search", args={}, id="more")])
+    chain.ainvoke.side_effect = [request, AIMessage(content="有鞍点时可以用纯策略。<calm>"),
+                                 AIMessage(content="你好。<calm>")]
+    monkeypatch.setattr(nodes, "get_philosopher_response_chain", lambda **kwargs: chain)
+    row = dict(philosopher_id="von-neumann", title="Book", section="A", text="Matching pennies")
+    monkeypatch.setattr(english, "search", lambda _, query: [(row, .9)] if "混合策略" in query else [])
+    state = dict(philosopher_id="von-neumann", philosopher_name="John von Neumann",
+                 philosopher_context="", philosopher_style="", philosopher_perspective="",
+                 messages=[HumanMessage(content="混合策略是唯一选择吗？")])
+    with collect("von-neumann") as evidence:
+        first = asyncio.run(nodes.conversation_node(state, {}))
+        assert len(evidence.sources) == 2
+        assert "纯策略均衡" in evidence.sources[0]["summary"]
+        assert "Matching pennies" not in str(evidence.sources)
+        state["initial_lookup"] = first["initial_lookup"]
+        state["messages"].extend([request, ToolMessage(content="Other evidence", tool_call_id="more")])
+        second = asyncio.run(nodes.conversation_node(state, {}))
+        payload = chain.ainvoke.call_args.args[0]
+        assert "鞍点" in payload["philosopher_context"]
+        assert "Matching pennies" in payload["philosopher_context"]
+        assert payload["messages"][-1].content == "Other evidence"
+        assert second["initial_lookup"] == ""
+    with collect("von-neumann") as fresh:
+        state["initial_lookup"] = second["initial_lookup"]
+        state["messages"].extend([second["messages"], HumanMessage(content="你好")])
+        asyncio.run(nodes.conversation_node(state, {}))
+        payload = chain.ainvoke.call_args.args[0]
+        assert payload["philosopher_context"] == ""
+        assert "Other evidence" not in str(payload["messages"])
+        assert not fresh.sources

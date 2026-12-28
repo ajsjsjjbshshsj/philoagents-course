@@ -21,7 +21,7 @@ async function run() {
         const body = await response.json();
         for (const turn of body.turns) {
           if (turn.kind === 'dialogue') {
-            turn.sources = [{reference:'Example <b>section</b>'}];
+            turn.sources = [{reference:'Example <b>section</b>', url:'javascript:alert(1)'}];
           }
         }
         return route.fulfill({response, json:body});
@@ -71,7 +71,7 @@ async function run() {
         assert.equal(await book.isVisible(), false);
         assert(await input.isVisible());
       }
-      const question = name + '，我认为勇气需要练习。';
+      const question = id === 'von-neumann' ? '零和博弈一定要用混合策略吗？' : name + '，我认为勇气需要练习。';
       await input.fill(question);
       await send.click();
       await page.locator('.inscribe-toggle').waitFor();
@@ -82,6 +82,14 @@ async function run() {
       if (id === 'socrates') {
         await page.click('.history-sources summary');
         assert.equal(await page.innerText('.history-sources p'), 'Example <b>section</b>');
+        assert.equal(await history.locator('.history-sources a, .history-sources b').count(), 0);
+        assert(await send.isVisible());
+      } else if (id === 'von-neumann') {
+        await page.click('.history-sources summary');
+        assert.match(await history.innerText('.reading-guide'), /编者导读.*鞍点.*纯策略/);
+        const source = history.locator('.history-sources a');
+        assert.equal(await source.getAttribute('rel'), 'noopener noreferrer');
+        assert.match(await source.getAttribute('href'), /^https:\/\/gtl\.csa\.iisc\.ac\.in\//);
         assert(await send.isVisible());
       } else assert.equal(await history.locator('.history-sources').count(), 0);
       await page.keyboard.press('Escape');

@@ -62,11 +62,17 @@ class Rollout(TestCase):
                 self.assertIn(f"reverse_proxy {slot}:8000", c)
                 self.assertIn(f"      {slot}:\n", y)
                 self.assertNotIn("build:", y)
+                self.assertIn(f'GAME_REVISION: "{RID[:40]}"', y)
                 self.assertIn("/events", c)
         with self.assertRaises(RuntimeError):
             release.render(cfg, route, "reverse_proxy unknown:8000", RID, True)
         with self.assertRaises(ValueError):
             release.render(cfg, route, self.old, "../bad", False)
+
+    def test_healthy_old_backend_cannot_pass_new_release(self):
+        with mock.patch.object(release, "get", return_value=self.health):
+            with self.assertRaisesRegex(RuntimeError, "backend revision"):
+                release.check_live("game.invalid", Path(RID))
 
     def test_failed_smoke_reverts_both(self):
         with self.assertRaises(RuntimeError):

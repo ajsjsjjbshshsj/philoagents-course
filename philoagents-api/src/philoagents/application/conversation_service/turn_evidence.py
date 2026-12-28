@@ -1,5 +1,6 @@
 """Turn-local timing and public reference labels, never prompts or player data."""
 
+import hashlib
 import re
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -34,6 +35,8 @@ class Evidence:
         key = str(row.get("_id", ""))
         if re.fullmatch(r"[a-f0-9]{24}", key):
             item["passage"] = key
+            if row.get("text"):
+                item["textSHA256"] = hashlib.sha256(row["text"].encode("utf-8")).hexdigest()
         url = row.get("source") or ""
         if any(url.startswith(f"https://{host}/") for host in _PUBLIC_HOSTS) and "?" not in url:
             item["url"] = url

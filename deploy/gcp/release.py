@@ -48,6 +48,7 @@ def render(template, routes, old_routes, release, analytics):
         raise ValueError("Invalid release ID")
     template = template.replace("  api:\n", f"  {slot}:\n")
     template = template.replace("philoagents-api:local", "philoagents-api:" + release)
+    template = template.replace('GAME_REVISION: "local"', f'GAME_REVISION: "{release[:40]}"')
     template = re.sub(
         r"    build:\n      context: .*\n      dockerfile: Dockerfile.prod\n",
         "",
@@ -65,6 +66,7 @@ def render(template, routes, old_routes, release, analytics):
             for x in (
                 f"  {slot}:\n",
                 f"image: philoagents-api:{release}\n",
+                f'GAME_REVISION: "{release[:40]}"',
                 "./ledger:/ledger",
                 "./backend.env:/app/.env:ro",
                 "/ledger/daily.sqlite",
@@ -126,7 +128,10 @@ def healthy(data):
 
 
 def check_live(domain, site):
-    healthy(get(domain, "health"))
+    data = get(domain, "health")
+    healthy(data)
+    if json.loads(data).get("revision") != site.name.split("-")[0]:
+        raise RuntimeError("Published backend revision differs")
     for name in (
         "3d.html",
         "index.html",

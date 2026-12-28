@@ -38,7 +38,23 @@ def independent(text):
 
 
 def asks_for_source(text):
-    return bool(re.search(r"依据的作品|出处|根据哪|出自哪|引用|文献|原文|cite your sources", text, re.I))
+    return bool(re.search(
+        r"依据的作品|出处|根据哪|出自哪|哪本书|哪部作品|请.{0,6}引用|文献|原文|"
+        r"(?:cite|give|name) (?:your |the |a )?sources?|which (?:book|work)",
+        text, re.I,
+    ))
+
+
+def standalone_source_question(text):
+    """An explicit request for sources can still refer to a previous argument."""
+    if not asks_for_source(text) or RECALL_CUE.search(text):
+        return False
+    if re.search(r"刚才|刚刚|上文|前面|刚说|提到|上面|继续|接着|你说的|上回|札记|给我|我想起|"
+                 r"这(?:个|句|段|一|种|里|本|些|点|话)|那(?:个|句|段|一|种|本)|"
+                 r"上述|此前|关于「|它|我的|我说|\b(this|that|those|it|earlier|my)\b", text, re.I):
+        return False
+    subject = re.split(r"[?？。!！]|给出|注明|说明依据|出处|cite |sources?", text, maxsplit=1, flags=re.I)[0]
+    return len(re.sub(r"[\W_]", "", subject)) >= 6
 
 
 def brevity(text):

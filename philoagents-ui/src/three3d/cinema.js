@@ -105,6 +105,10 @@ export function createCinema(renderer, scene, camera, profile) {
     type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1), samples: profile.software ? 0 : 2,
   });
   const composer = new EffectComposer(renderer, target);
+  // Three's cloned DepthTexture shares its Source with the original. Without
+  // MSAA that can bind the sampled depth as the destination's own attachment.
+  // The two composer buffers alternate, so allocate independent depth storage.
+  composer.renderTarget2.depthTexture = new THREE.DepthTexture(1, 1);
   composer.setPixelRatio(1);
   const lights = settings.bloom.enabled ? selectiveBloom(renderer, scene, camera, settings.bloom) : null;
   const focus = focusPass(camera);

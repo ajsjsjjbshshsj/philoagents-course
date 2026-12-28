@@ -1,3 +1,5 @@
+import { classify, deliver } from '../services/turnDelivery.js';
+import { getPlayerId } from '../playerId.js';
 import { Notebook } from './Notebook';
 import { track } from '../services/trialEvents.js';
 import { createHistoryPanel } from '../chatHistory';
@@ -29,6 +31,8 @@ class DialogueManager {
     // Connection management
     this.hasSetupListeners = false;
     this.dialogueId = 0;
+    // Keep unconfirmed drafts in this page only, isolated by player and speaker.
+    this.pendingTurns = new Map();
   }
 
   // === Initialization ===
@@ -88,6 +92,8 @@ class DialogueManager {
     const sendCurrent = async () => {
       if (composing || Date.now() - lastCompositionEnd < 100) return;
       if (!this.isTyping || this.isStreaming) return;
+      const pending = this.pendingTurn();
+      if (pending) return this.handleWebSocketMessage(pending);
       const message = input.value.trim();
       if (!message) return;
       await this.submitMessage(message);
@@ -181,58 +187,79 @@ class DialogueManager {
     await this.streamText(apiResponse);
   }
 
-  async handleWebSocketMessage() {
+  pendingTurn() {
+    const turn = this.pendingTurns.get(this.activePhilosopher?.id);
+    return turn && turn.player === getPlayerId() ? turn : null;
+  }
+
+  async handleWebSocketMessage(check) {
     const id = this.dialogueId;
     const npc = this.activePhilosopher;
-    const message = this.currentMessage;
+    const turn = check || {
+      npc, message: this.currentMessage, key: this.book?.key,
+      player: getPlayerId(), request: crypto.randomUUID(),
+    };
+    const current = () => id === this.dialogueId && this.pendingTurn() === turn;
+    this.pendingTurns.set(npc.id, turn);
+    this.isTyping = false;
     this.isStreaming = true;
-    this.streamingText = '';
+    this.chatInput.style.display = 'none';
+    this.portrait.setInputVisible(false);
     const show = text => {
-      if (id !== this.dialogueId) return;
-      if (this.usesPortrait(npc)) this.portrait.display(message, text);
+      if (this.usesPortrait(npc)) this.portrait.display(turn.message, text);
       else this.dialogueBox.show(text, true);
     };
-    show('…');
+    show(check ? '正在确认这句话有没有保存…' : '…');
     const sentAt = performance.now();
     let firstMs;
+    let draft = turn.message;
+    let unresolved = true;
+    let stream = '';
     try {
-      let result;
-      try {
-        result = await WebSocketApiService.sendMessage(npc, message, chunk => {
-          if (firstMs === undefined && chunk) {
-            firstMs = Math.min(120000, Math.round(performance.now() - sentAt));
-          }
-          this.streamingText += chunk;
-          show(this.streamingText);
-        }, this.book?.key);
-      } catch (error) {
-        // Only retry before the request was sent. A lost final frame must not duplicate a turn.
-        if (id !== this.dialogueId || error.sent) throw error;
-        result = await ApiService.sendMessage(npc, message, this.book?.key);
-      }
-      if (id !== this.dialogueId) return;
-      if (result.response?.trim()) track('reply', npc.id, firstMs);
-      show(result.response);
-      this.book?.complete(result);
-      if (this.usesPortrait(npc)) this.portrait.complete(message, result);
-    } catch (error) {
-      if (id === this.dialogueId) {
-        track('failure', npc.id);
-        console.error(error);
-        show('连接中断，请稍后重试。');
+      const result = await deliver(turn, chunk => {
+        if (!current()) return;
+        if (firstMs === undefined && chunk) {
+          firstMs = Math.min(120000, Math.round(performance.now() - sentAt));
+        }
+        stream += chunk;
+        show(stream);
+      }, current, !!check);
+      if (!current()) return;
+      const kind = classify(result);
+      unresolved = kind === 'unknown' || kind === 'pending';
+      if (kind === 'saved') {
+        draft = '';
+        track('reply', npc.id, result.recovered ? undefined : firstMs);
+        show(result.response);
+        if (result.recovered && this.book?.key) this.book.load();
+        else this.book?.complete(result);
+        if (this.usesPortrait(npc)) this.portrait.complete(turn.message, result);
+      } else {
+        if (!check) track('failure', npc.id);
+        if (kind === 'fallback') {
+          const label = result.reason === 'trial_budget' ? '今日试玩额度不足' : '临时提示';
+          show('【' + label + '】' + result.notice);
+        } else if (kind === 'unsaved') {
+          show('这句话没有保存。已保留原文，你可以修改后再发送。');
+        } else {
+          show('暂时无法确认是否保存。原话已保留，联网后点「再确认」即可核对。');
+        }
       }
     } finally {
       if (id === this.dialogueId) {
+        if (!unresolved) this.pendingTurns.delete(npc.id);
         this.currentMessage = '';
         this.isStreaming = false;
-        if (this.usesPortrait(npc)) this.enableInput();
+        if (this.usesPortrait(npc)) this.enableInput(draft, unresolved);
       }
     }
   }
 
-  enableInput() {
+  enableInput(draft = '', checkOnly = false) {
     this.isTyping = true;
-    this.chatInput.value = '';
+    this.chatInput.value = draft;
+    this.chatInput.readOnly = checkOnly;
+    this.portrait.sendBtn.textContent = checkOnly ? '再确认' : '发送';
     this.chatInput.style.display = 'block';
     this.portrait.setInputVisible(true);
     // 手机端不自动弹软键盘，避免遮挡开场对白与快捷选项
@@ -249,6 +276,11 @@ class DialogueManager {
   }
 
   restartTypingPrompt() {
+    const pending = this.pendingTurn();
+    if (pending) {
+      this.enableInput(pending.message, true);
+      return;
+    }
     this.currentMessage = '';
     this.isTyping = true;
 
@@ -292,6 +324,8 @@ class DialogueManager {
     this.dialogueId++;
 
     this.activePhilosopher = philosopher;
+    this.chatInput.readOnly = false;
+    this.portrait.sendBtn.textContent = '发送';
     if (this.usesPortrait(philosopher)) {
       this.scene.player?.body?.setVelocity(0);
       this.dialogueBox?.show('', true);
@@ -300,6 +334,8 @@ class DialogueManager {
       this.history.select(philosopher.id);
       this.book?.open(philosopher.id);
       const id = this.dialogueId;
+      const pending = this.pendingTurn();
+      if (pending) return this.handleWebSocketMessage(pending);
       try {
         const turn = await ApiService.openPortrait(philosopher.id);
         if (id !== this.dialogueId) return;

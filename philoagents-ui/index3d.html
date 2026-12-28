@@ -23,6 +23,10 @@
         #title-card h1 { margin: 0; font-size: 19px; letter-spacing: 2px; color: #f5edd8; }
         #title-card h1 span { color: #dfbc7e; }
         #objective { margin-top: 5px; font-size: 13px; color: #d8cdb2; line-height: 1.5; }
+        #quality { cursor: pointer; font-family: inherit; }
+        #quality option { background: #302318; color: #f5edd8; }
+        #scene-status { position: fixed; bottom: 18%; left: 50%; transform: translateX(-50%); z-index: 3;
+            color: #f5edd8; padding: .6em .9em; background: #24180deb; border-radius: 4px; pointer-events: none; }
         #toolbar { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
         .tool-btn { border: 1px solid rgba(201,162,39,.7); background: rgba(37,28,20,.82); color: #f5edd8;
             border-radius: 4px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
@@ -62,6 +66,8 @@
             padding: 20px; }
         #start-card { text-align: center; max-width: 520px; background: rgba(37,28,20,.88);
             border: 1.5px solid #dfbc7e; border-radius: 4px; padding: 34px 30px; }
+        #start-card { max-height: calc(100dvh - 24px); overflow: auto; }
+        #start-card .model-note { font: 12px/1.55 system-ui, sans-serif; color: #e0cfad; }
         #start-card h1 { margin: 0 0 6px; font-size: 34px; letter-spacing: 6px; }
         #start-card h1 span { color: #dfbc7e; }
         #start-card p { color: #d8cdb2; line-height: 1.8; font-size: 15px; margin: 10px 0; }
@@ -145,6 +151,7 @@
 <body>
     <canvas id="scene" tabindex="-1"></canvas>
 
+    <div id="scene-status" hidden role="status">画面正在恢复，可从「寻找哲学家」继续对话。</div>
     <div class="hud" id="topbar">
         <div id="title-card">
             <h1>哲学小镇 <span>· 柱廊</span></h1>
@@ -152,6 +159,13 @@
         </div>
         <div id="toolbar">
             <button class="tool-btn" id="choose" type="button">寻找哲学家</button>
+            <select class="tool-btn" id="quality" aria-label="画质" title="画质">
+                <option value="auto">自动画质</option>
+                <option value="high">高清</option>
+                <option value="standard">标准</option>
+                <option value="mobile">流畅</option>
+                <option value="low">省电</option>
+            </select>
             <button class="tool-btn" id="btn-overview" type="button">俯瞰</button>
             <button class="tool-btn" id="btn-dusk" type="button">黄昏</button>
             <a class="tool-btn" href="./index.html" style="text-decoration:none;">2D 版</a>
@@ -180,6 +194,7 @@
             <h1>哲学小镇 <span>· 柱廊</span></h1>
             <p>十二位哲学家在柱廊等你。你想先和谁聊聊？</p>
             <p class="keys">WASD / 方向键移动 · 拖动环视 · 走近后按空格交谈<br/>手机用左下摇杆移动，滑动屏幕环视</p>
+            <p class="model-note">对话和允许引用的相关札记会发给通义千问生成回答。使用硅基流动检索时，查询可能含你的原话。请勿输入敏感信息。</p>
             <button id="start-btn" type="button">开始漫游</button>
         </div>
     </div>

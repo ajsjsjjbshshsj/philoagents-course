@@ -7,6 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from opik.integrations.langchain import OpikTracer
 from pydantic import BaseModel, Field, UUID4, ValidationError
 
+from pymongo.errors import PyMongoError
+
+from philoagents.domain.temporary_reply import failure_reason, temporary_reply
+from .turn_receipts import Receipt, RequestConflict
 from . import analytics, companions
 from .trial_budget import check_storage
 from .chat_history import ensure_indexes, get_turns, open_portrait, open_socrates, save_turn
@@ -97,6 +101,7 @@ def health():
 
 
 class ChatMessage(BaseModel):
+    request_id: UUID4 | None = None
     companion_key: UUID4 | None = None
     message: str = Field(min_length=1, max_length=settings.MAX_MESSAGE_CHARS)
     philosopher_id: str = Field(min_length=1, max_length=64)
@@ -221,46 +226,119 @@ async def manage_companion(speaker: str, payload: companions.Command, request: R
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+async def stream_answer(socket, args, portrait, meta):
+    parser = EmotionStream() if portrait else None
+    parts = []
+    connected = True
+
+    async def send(frame):
+        nonlocal connected
+        if connected:
+            try:
+                await socket.send_json(frame)
+            except (OSError, WebSocketDisconnect, RuntimeError):
+                # Finish the original turn so a client can recover it by ID.
+                connected = False
+
+    await send({"streaming": True})
+    async for chunk in get_streaming_response(turn_meta=meta, **args):
+        body = parser.feed(chunk) if parser else chunk
+        if body:
+            parts.append(body)
+            await send({"chunk": body})
+    if parser:
+        tail, emotion = parser.finish()
+        meta.setdefault("emotion", emotion)
+        if tail:
+            parts.append(tail)
+            await send({"chunk": tail})
+    return "".join(parts)
+
+
+async def answer_turn(payload, player, socket=None):
+    philosopher = PhilosopherFactory().get_philosopher(payload.philosopher_id)
+    speaker = philosopher.id
+    portrait = speaker in PORTRAITS
+    identity = companions.profile_id(player, speaker, payload.companion_key) if portrait else None
+    receipt = None
+    if payload.request_id:
+        receipt = Receipt(player, speaker, str(payload.request_id))
+        previous = await asyncio.to_thread(receipt.begin, payload.message, identity)
+        if previous:
+            return previous
+    args = dict(
+        companion_id=identity, messages=payload.message, philosopher_id=speaker,
+        philosopher_name=philosopher.name, philosopher_perspective=philosopher.perspective,
+        philosopher_style=philosopher.style, philosopher_context="", player_id=player,
+    )
+    meta = {}
+    try:
+        async with asyncio.timeout(105):
+            if socket is not None:
+                response = await stream_answer(socket, args, portrait, meta)
+            else:
+                response, state = await get_response(**args)
+                if portrait:
+                    meta.update(emotion=state.get("emotion", "calm"), turn_index=state.get("turn_index"))
+            if not response or not response.strip():
+                raise ValueError("Empty answer")
+    except Exception as error:
+        # A failed checkpoint is a storage failure. Don't present it as a model reply.
+        cause = error
+        while cause is not None:
+            if isinstance(cause, PyMongoError):
+                raise
+            cause = cause.__cause__
+        reason = failure_reason(error)
+        logger.warning("Dialogue generation unavailable (%s)", reason)
+        if receipt:
+            return await asyncio.to_thread(receipt.fail, reason)
+        return temporary_reply(speaker, reason)
+
+    saved = await asyncio.to_thread(
+        save_turn, player, speaker, payload.message, response, receipt=receipt, **meta
+    )
+    if receipt and not saved:
+        return await asyncio.to_thread(receipt.resolve)
+    meta.update(await asyncio.to_thread(
+        companions.after_turn, identity, payload.message, response
+    ))
+    if receipt:
+        meta["kind"] = "saved"
+    return {"response": response, **meta}
+
+
 @app.post("/chat")
 async def chat(chat_message: ChatMessage, request: Request):
     player_id = resolve_player_id(request, chat_message.player_id)
     too_much(f"chat:{player_id}")
-
     try:
-        philosopher_factory = PhilosopherFactory()
-        philosopher = philosopher_factory.get_philosopher(chat_message.philosopher_id)
-
-        identity = (
-            companions.profile_id(player_id, philosopher.id, chat_message.companion_key)
-            if philosopher.id in PORTRAITS else None
-        )
-        response, state = await get_response(
-            companion_id=identity,
-            messages=chat_message.message,
-            philosopher_id=philosopher.id,
-            philosopher_name=philosopher.name,
-            philosopher_perspective=philosopher.perspective,
-            philosopher_style=philosopher.style,
-            philosopher_context="",
-            player_id=player_id
-        )
-        meta = {}
-        if philosopher.id in PORTRAITS:
-            meta = {"emotion": state.get("emotion", "calm"), "turn_index": state.get("turn_index")}
-        await asyncio.to_thread(
-            save_turn,
-            player_id,
-            philosopher.id,
-            chat_message.message,
-            response,
-            **meta,
-        )
-        meta.update(await asyncio.to_thread(
-            companions.after_turn, identity, chat_message.message, response
-        ))
-        return {"response": response, **meta}
+        return await answer_turn(chat_message, player_id)
+    except RequestConflict:
+        raise HTTPException(status_code=409, detail="Request ID reused")
+    except PyMongoError:
+        raise HTTPException(status_code=503, detail="Storage unavailable")
     except Exception as e:
         raise to_http_error(e)
+
+
+class ReceiptQuery(SessionRequest):
+    request_id: UUID4
+
+
+@app.post("/chat-history/{philosopher_id}/receipt")
+async def check_receipt(philosopher_id: str, payload: ReceiptQuery, request: Request):
+    player = resolve_player_id(request, payload.player_id)
+    too_much(f"receipts:{player}", 60)
+    try:
+        speaker = PhilosopherFactory().get_philosopher(philosopher_id).id
+    except PhilosopherNameNotFound:
+        raise HTTPException(status_code=404, detail="Unknown philosopher")
+    receipt = Receipt(player, speaker, str(payload.request_id))
+    try:
+        return await asyncio.to_thread(receipt.resolve)
+    except PyMongoError:
+        raise HTTPException(status_code=503, detail="Storage unavailable")
 
 
 async def authenticate_socket(websocket: WebSocket) -> str:
@@ -329,67 +407,12 @@ async def websocket_chat(websocket: WebSocket):
                 continue
 
             try:
-                philosopher_factory = PhilosopherFactory()
-                philosopher = philosopher_factory.get_philosopher(
-                    payload.philosopher_id
-                )
-
-                # Use streaming response instead of get_response
-                meta = {}
-                parser = EmotionStream() if philosopher.id in PORTRAITS else None
-                identity = (
-                    companions.profile_id(player_id, philosopher.id, payload.companion_key)
-                    if philosopher.id in PORTRAITS else None
-                )
-                response_stream = get_streaming_response(
-                    companion_id=identity,
-                    turn_meta=meta,
-                    messages=payload.message,
-                    philosopher_id=philosopher.id,
-                    philosopher_name=philosopher.name,
-                    philosopher_perspective=philosopher.perspective,
-                    philosopher_style=philosopher.style,
-                    philosopher_context="",
-                    player_id=player_id
-                )
-
-                # Send initial message to indicate streaming has started
-                await websocket.send_json({"streaming": True})
-
-                # Stream each chunk of the response
-                full_response = ""
-                async for chunk in response_stream:
-                    body = parser.feed(chunk) if parser else chunk
-                    if body:
-                        full_response += body
-                        await websocket.send_json({"chunk": body})
-                if parser:
-                    tail, emotion = parser.finish()
-                    meta.setdefault("emotion", emotion)
-                    if tail:
-                        full_response += tail
-                        await websocket.send_json({"chunk": tail})
-
-                # AI 完整回复生成后，保存到 MongoDB
-                if full_response.strip():
-                    await asyncio.to_thread(
-                        save_turn,
-                        player_id,
-                        philosopher.id,
-                        payload.message,
-                        full_response,
-                        **meta,
-                    )
-                    meta.update(await asyncio.to_thread(
-                        companions.after_turn, identity, payload.message, full_response
-                    ))
-
-                await websocket.send_json(
-                    {"response": full_response, "streaming": False, **meta}
-                )
-
-            except Exception as e:
-                await websocket.send_json({"error": str(e)})
+                result = await answer_turn(payload, player_id, websocket)
+            except RequestConflict:
+                result = {"error": "Request ID reused"}
+            except Exception:
+                result = {"error": "Turn status unavailable"}
+            await websocket.send_json({**result, "streaming": False})
 
     except WebSocketDisconnect:
         pass

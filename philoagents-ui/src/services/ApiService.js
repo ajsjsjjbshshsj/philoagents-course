@@ -1,16 +1,12 @@
-import { getPlayerId } from '../playerId';
-import { httpBaseUrl } from './apiBase';
-import { authHeaders, forgetSession, getSession } from './session';
+import { getPlayerId } from '../playerId.js';
+import { httpBaseUrl } from './apiBase.js';
+import { authHeaders, forgetSession, getSession } from './session.js';
 
 class ApiService {
-  constructor() {
-    this.apiUrl = httpBaseUrl();
-  }
-
-  async request(endpoint, method, data, retried = false) {
-    const url = `${this.apiUrl}${endpoint}`;
+  async request(endpoint, method, data, retried = false, signal) {
+    const url = `${httpBaseUrl()}${endpoint}`;
     const options = {
-      method,
+      method, signal,
       // player_id is still sent for the benefit of a server running without
       // SESSION_SECRET; an authenticated one takes the identity from the token instead.
       headers: await authHeaders(),
@@ -24,7 +20,7 @@ class ApiService {
       // rather than leaving the player stuck on a dead session.
       forgetSession();
       await getSession(true);
-      return this.request(endpoint, method, data, true);
+      return this.request(endpoint, method, data, true, signal);
     }
 
     if (!response.ok) {
@@ -39,8 +35,13 @@ class ApiService {
     return this.request('/companions/' + encodeURIComponent(id), 'POST', { ...data, companion_key: key });
   }
 
-  async sendMessage(philosopher, message, companion_key) {
-    return this.request('/chat', 'POST', { message, companion_key, philosopher_id: philosopher.id });
+  async sendMessage(philosopher, message, companion_key, request_id) {
+    return this.request('/chat', 'POST', { message, companion_key, request_id, philosopher_id: philosopher.id });
+  }
+
+  receipt(speaker, request_id, signal) {
+    return this.request('/chat-history/' + encodeURIComponent(speaker) + '/receipt',
+      'POST', { request_id }, false, signal);
   }
 
   openPortrait(id) {

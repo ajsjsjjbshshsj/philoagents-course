@@ -62,7 +62,7 @@ jobs:
           cache: npm
           cache-dependency-path: philoagents-ui/package-lock.json
       - run: npm ci
-      - run: node --test src/classes/*.test.js src/services/*.test.js
+      - run: node --test src/classes/*.test.js src/services/*.test.js src/three3d/*.test.js
       - run: npm run build-nolog
         env:
           PHILOAGENTS_ANALYTICS: ${{ inputs.analytics && '1' || '0' }}

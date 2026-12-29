@@ -2,9 +2,14 @@
 !pyproject.toml
 !uv.lock
 !README.md
+!tools/
+tools/*
+!tools/build_chapters.py
+!tools/fetch_ranker.py
 !src/
 src/*
 !src/philoagents/
+src/philoagents/application/rag/chapters.json.gz
 **/__pycache__/
 **/*.pyc
 **/.env*

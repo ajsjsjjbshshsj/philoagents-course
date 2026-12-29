@@ -17,6 +17,7 @@ from philoagents.application.conversation_service.workflow.state import Philosop
 from philoagents.config import settings
 from philoagents.domain.cast import GUESTS, PORTRAITS
 from philoagents.domain.emotion import DialogueStream
+from philoagents.domain.dialogue_style import research_question
 from philoagents.domain.readings import reading_for
 from philoagents.infrastructure.chat_history import OPENING
 from philoagents.infrastructure.opik_utils import tracing_enabled
@@ -226,10 +227,11 @@ async def get_streaming_response(
 
         async with _draft(graph, config, philosopher_id, messages) as (previous, draft):
             dialogue = DialogueStream() if philosopher_id in PORTRAITS else None
-            # For reviewed topics publish only the validated node update, so
-            # rejected tokens never flash on screen before the fallback notice.
+            # Never publish search terms or unvalidated drafts as dialogue.
             latest = next((m for m in reversed(draft["messages"]) if isinstance(m, HumanMessage)), None)
-            hold = dialogue and latest and reading_for(philosopher_id, latest.content)
+            hold = dialogue and latest and (
+                reading_for(philosopher_id, latest.content) or research_question(latest.content)
+            )
             output_state = None
             async for mode, chunk in draft_graph.astream(
                 input={

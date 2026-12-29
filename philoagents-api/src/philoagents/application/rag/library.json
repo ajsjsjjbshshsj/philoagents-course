@@ -1,0 +1,252 @@
+{
+  "sha256": "7fb910917519e3f763bee4b2083798919a83c4299f99c368aa34c1c1d4864ada",
+  "works": [
+    {
+      "speaker": "socrates",
+      "title": "Meno",
+      "authors": "Plato, dialogue portraying Socrates (tr. Benjamin Jowett)",
+      "recorded": true,
+      "also": [
+        "plato"
+      ],
+      "source": "https://classics.mit.edu/Plato/meno.html",
+      "sha256": "274f4c428230d73268e334233ae962bd05eafc6a01a798b707158c75e6f05277",
+      "count": 67
+    },
+    {
+      "speaker": "socrates",
+      "title": "Euthyphro",
+      "authors": "Plato, dialogue portraying Socrates (tr. Benjamin Jowett)",
+      "recorded": true,
+      "also": [
+        "plato"
+      ],
+      "source": "https://classics.mit.edu/Plato/euthyfro.html",
+      "sha256": "1b91832b1c383d04a89c4be2cebccaa76f5544cae9e069a19fce527d0dd03859",
+      "count": 35
+    },
+    {
+      "speaker": "socrates",
+      "title": "Laches",
+      "authors": "Plato, dialogue portraying Socrates (tr. Benjamin Jowett)",
+      "recorded": true,
+      "also": [
+        "plato"
+      ],
+      "source": "https://classics.mit.edu/Plato/laches.html",
+      "sha256": "27079f0403ecd45a3381b5e0baa1b898f6bd717d6ac8a6763a426c14830bda9d",
+      "count": 56
+    },
+    {
+      "speaker": "socrates",
+      "title": "Memorabilia I",
+      "authors": "Xenophon, account of Socrates (tr. H. G. Dakyns)",
+      "recorded": true,
+      "source": "https://www.gutenberg.org/cache/epub/1177/pg1177-images.html",
+      "sha256": "09a477f17e568c43cb0958630ebfff9fb16fb7609a735c9234599680acb41463",
+      "count": 88
+    },
+    {
+      "speaker": "socrates",
+      "title": "Apology of Socrates",
+      "authors": "Xenophon, account of Socrates (tr. H. G. Dakyns)",
+      "recorded": true,
+      "source": "https://www.gutenberg.org/cache/epub/1171/pg1171-images.html",
+      "sha256": "b3ed0ea3ccd3e27d9135048507a795992277837bd9d7044e2a0f0f35eb1104bd",
+      "count": 24
+    },
+    {
+      "speaker": "plato",
+      "title": "Symposium",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/symposium.html",
+      "sha256": "f9e9bff11d88fd03f7d6a1b9e0226285f1aa216bcb65a5bb9047acf006b9ffdb",
+      "count": 106
+    },
+    {
+      "speaker": "plato",
+      "title": "Phaedo",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/phaedo.html",
+      "sha256": "8be082e0d12c9001d304669f48166f824805abc628e38ca328fb15f02ac5fcea",
+      "count": 72
+    },
+    {
+      "speaker": "plato",
+      "title": "Gorgias",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/gorgias.html",
+      "sha256": "dd5d22cc5a2d34078b58b564f4d097675f8fd4e7a7fb4884c68d267b33230137",
+      "count": 67
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book V",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.6.v.html",
+      "sha256": "b68db077475ec1b4e1272dc25385de45ef26f34914722ef977fa88890dd43519",
+      "count": 73
+    },
+    {
+      "speaker": "aristotle",
+      "title": "Nicomachean Ethics I",
+      "authors": "Aristotle",
+      "source": "https://classics.mit.edu/Aristotle/nicomachaen.1.i.html",
+      "sha256": "a6668c4100a322c559637206d9f61867d3cbc4f4921bb53f94751512aa4e92ed",
+      "count": 46
+    },
+    {
+      "speaker": "aristotle",
+      "title": "Nicomachean Ethics II",
+      "authors": "Aristotle",
+      "source": "https://classics.mit.edu/Aristotle/nicomachaen.2.ii.html",
+      "sha256": "c0986d6e5f022ecb92582b7334cf0a495190a94c77e4604d123bfe325cdceaee",
+      "count": 34
+    },
+    {
+      "speaker": "aristotle",
+      "title": "Nicomachean Ethics VIII",
+      "authors": "Aristotle",
+      "source": "https://classics.mit.edu/Aristotle/nicomachaen.8.viii.html",
+      "sha256": "06661e952bf66bf54bdae08ed047f420bad411365d152830c87db4d3f3947cc0",
+      "count": 50
+    },
+    {
+      "speaker": "aristotle",
+      "title": "Politics I",
+      "authors": "Aristotle",
+      "source": "https://classics.mit.edu/Aristotle/politics.1.one.html",
+      "sha256": "ae0a13f791675f4bf9baea8de1fa7b9583b9d81e55b3713b4d9b8e0130c7360c",
+      "count": 49
+    },
+    {
+      "speaker": "aristotle",
+      "title": "Poetics",
+      "authors": "Aristotle",
+      "source": "https://classics.mit.edu/Aristotle/poetics.1.1.html",
+      "sha256": "d5f829b570585178c69b64cfb058d3b881161f423a16f3cf9bf616a8bc2904e0",
+      "count": 28
+    },
+    {
+      "speaker": "aristotle",
+      "title": "Rhetoric I",
+      "authors": "Aristotle",
+      "source": "https://classics.mit.edu/Aristotle/rhetoric.1.i.html",
+      "sha256": "065e746c31c9a5ba052c70a64bb9b74d14c7c9bedcd2d41f4c95d683344b1616",
+      "count": 76
+    },
+    {
+      "speaker": "confucius",
+      "title": "Analects",
+      "authors": "Sayings attributed to Confucius and his disciples, translated by James Legge",
+      "recorded": true,
+      "source": "https://www.gutenberg.org/cache/epub/3330/pg3330-images.html",
+      "sha256": "3f5b8050e3f6db78d30f746492807d705f7b724c586264777fa3f3af3f87f7f6",
+      "count": 212
+    },
+    {
+      "speaker": "newton",
+      "title": "Principia — Definitions, Laws and Scholium",
+      "authors": "Isaac Newton (English excerpts)",
+      "source": "https://www.marxists.org/reference/subject/philosophy/works/en/newton.htm",
+      "sha256": "db79b4e88b9fd05e0f1b71d6d6d3285a9a9e46a6cf1455fd36597d2af50dd793",
+      "count": 68
+    },
+    {
+      "speaker": "newton",
+      "title": "Opticks",
+      "authors": "Isaac Newton",
+      "source": "https://www.gutenberg.org/cache/epub/33504/pg33504-images.html",
+      "sha256": "9c3c91b2448fd9350aa89732a209b481d9d80597b4755bae365334ee841999c6",
+      "count": 707
+    },
+    {
+      "speaker": "hegel",
+      "title": "Philosophy of Right",
+      "authors": "G. W. F. Hegel (tr. S. W. Dyde)",
+      "source": "https://www.dhspriory.org/kenny/PhilTexts/Hegel/PhilosophyRight.pdf",
+      "sha256": "cc9558dafb7e6b524080e501c3671da6ab9dcb5d4f101f0a261a001d9b78291c",
+      "count": 787
+    },
+    {
+      "speaker": "marx",
+      "title": "Manifesto of the Communist Party I",
+      "authors": "Karl Marx and Friedrich Engels",
+      "source": "https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch01.htm",
+      "sha256": "6d956124b6402708d1cd79b48fdb30d07f692dde620a1ff86255a17f9c21c98c",
+      "count": 35
+    },
+    {
+      "speaker": "marx",
+      "title": "Manifesto of the Communist Party II",
+      "authors": "Karl Marx and Friedrich Engels",
+      "source": "https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch02.htm",
+      "sha256": "43fb773f2d360dbb7226bbb3769b3780d4e2ace850510a932b1bc58cb6814d65",
+      "count": 21
+    },
+    {
+      "speaker": "marx",
+      "title": "Capital I — Commodities",
+      "authors": "Karl Marx",
+      "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch01.htm",
+      "sha256": "d9f611a16957ba681ad532670f84cd34164d3c325d8d995b9feb9d38edabb005",
+      "count": 140
+    },
+    {
+      "speaker": "marx",
+      "title": "Capital I — The Working Day",
+      "authors": "Karl Marx",
+      "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch10.htm",
+      "sha256": "6c19228029629b5b80be99b9becca842bc2bfb22abd39ccc6ecbc089d0b51e62",
+      "count": 161
+    },
+    {
+      "speaker": "nietzsche",
+      "title": "Thus Spake Zarathustra",
+      "authors": "Friedrich Nietzsche",
+      "source": "https://www.gutenberg.org/cache/epub/1998/pg1998-images.html",
+      "sha256": "089980e295ea86e415ff1ece22d5569d56aa257695e12e96c4cb14a0550225a4",
+      "count": 524
+    },
+    {
+      "speaker": "nietzsche",
+      "title": "Beyond Good and Evil",
+      "authors": "Friedrich Nietzsche",
+      "source": "https://www.gutenberg.org/cache/epub/4363/pg4363-images.html",
+      "sha256": "c718247347215d009c3f37a95c728d63d71c8075f93550918f3ed1b7bd309d34",
+      "count": 455
+    },
+    {
+      "speaker": "nietzsche",
+      "title": "On the Genealogy of Morals",
+      "authors": "Friedrich Nietzsche",
+      "source": "https://www.gutenberg.org/cache/epub/52319/pg52319-images.html",
+      "sha256": "ee7abea9d6649f42e21c34196cc8fbb62eb4777179da3c0f9eb69bfd112e38f6",
+      "count": 367
+    },
+    {
+      "speaker": "kant",
+      "title": "Fundamental Principles of the Metaphysic of Morals",
+      "authors": "Immanuel Kant",
+      "source": "https://www.gutenberg.org/cache/epub/5682/pg5682-images.html",
+      "sha256": "edb7a6810d8ba806050b9927a4a2bd2d51d5b6b6e7d7a74ea953b19123439ae7",
+      "count": 213
+    },
+    {
+      "speaker": "kant",
+      "title": "Perpetual Peace",
+      "authors": "Immanuel Kant",
+      "source": "https://www.gutenberg.org/cache/epub/50922/pg50922-images.html",
+      "sha256": "a4ec513348c09e5614bfeb81ab26c8fa40373a6acfd336abfebd2d3429779a68",
+      "count": 126
+    },
+    {
+      "speaker": "kant",
+      "title": "Critique of Pure Reason",
+      "authors": "Immanuel Kant",
+      "source": "https://www.gutenberg.org/cache/epub/4280/pg4280-images.html",
+      "sha256": "968a1fb6a328e5cf5d42ffc06016c5baa7ce502b87c659beabcefe498d21f491",
+      "count": 1567
+    }
+  ]
+}

@@ -419,6 +419,14 @@
   ],
   "hegel": [
     {
+      "url": "https://www.dhspriory.org/kenny/PhilTexts/Hegel/PhilosophyRight.pdf",
+      "title": "Philosophy of Right",
+      "authors": "G. W. F. Hegel (tr. S. W. Dyde)",
+      "edition": "classic",
+        "pages": [[10, 272]],
+      "limit": 40
+    },
+    {
       "url": "https://www.marxists.org/reference/archive/hegel/works/hi/introduction.htm",
       "title": "Lectures on the Philosophy of History — Introduction",
       "limit": 16,

@@ -16,7 +16,7 @@ from philoagents.application.conversation_service.workflow.graph import (
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.config import settings
 from philoagents.domain.cast import GUESTS, PORTRAITS
-from philoagents.domain.emotion import DialogueStream
+from philoagents.domain.emotion import DialogueStream, public_text
 from philoagents.domain.dialogue_style import research_question
 from philoagents.domain.readings import reading_for
 from philoagents.infrastructure.chat_history import OPENING
@@ -252,7 +252,7 @@ async def get_streaming_response(
                     update = chunk.get("conversation_node") or {}
                     if dialogue and update:
                         if "turn_index" in update and not dialogue.started:
-                            yield update["messages"].content
+                            yield public_text(update["messages"].content)
                         dialogue = DialogueStream()
                     if turn_meta is not None and "turn_index" in update:
                         turn_meta.update(turn_index=update["turn_index"], emotion=update["emotion"])
@@ -260,7 +260,7 @@ async def get_streaming_response(
                 if not hold and chunk[1]["langgraph_node"] == "conversation_node" and isinstance(
                     chunk[0], AIMessageChunk
                 ):
-                    token = chunk[0].content
+                    token = public_text(chunk[0].content)
                     visible = dialogue.feed(token) if dialogue else token
                     if visible:
                         yield visible

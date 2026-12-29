@@ -26,7 +26,7 @@ from philoagents.domain.cast import GUESTS, PORTRAITS
 from philoagents.domain.dialogue_style import (
     RECALL_CUE, asks_for_source, brevity, independent, research_question, standalone_source_question,
 )
-from philoagents.domain.emotion import DIALOGUE_START, EMOTIONS, visible_reply
+from philoagents.domain.emotion import DIALOGUE_START, EMOTIONS, public_text, visible_reply
 from philoagents.domain.source_checks import EvidenceRejection, check_source_reply, parse_decision
 from philoagents.domain.temporary_reply import InsufficientEvidence
 
@@ -207,6 +207,15 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         with measure("model", phase=phase) as evidence:
             async with asyncio.timeout(seconds if portrait else None):
                 response = await conversation_chain.ainvoke(inputs, config)
+        # Keep private reasoning out of LangGraph checkpoints and subsequent prompts.
+        if isinstance(response, AIMessage):
+            response = response.model_copy(update={
+                "content": public_text(response.content),
+                "additional_kwargs": {
+                    k: v for k, v in response.additional_kwargs.items()
+                    if k not in {"reasoning", "reasoning_content", "thinking"}
+                },
+            })
         if not response.tool_calls and not response.content.strip():
             raise ValueError("Missing model response")
         if not portrait:

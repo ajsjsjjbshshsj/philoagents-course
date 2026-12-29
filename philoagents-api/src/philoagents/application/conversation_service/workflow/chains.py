@@ -29,7 +29,7 @@ def get_chat_model(temperature: float = 0.7) -> ChatOpenAI:
 def get_philosopher_response_chain(*, with_tools: bool = True, for_sources: bool = False):
     model = get_chat_model()
     if for_sources:
-        # The proactive lookup already ran. One answer, no extra model pass.
+        # The proactive lookup already ran. Do not request tools on a sourced answer or revision.
         return get_philosopher_prompt() | model.bind(temperature=0.15)
     return get_philosopher_prompt() | (model.bind_tools(get_tools()) if with_tools else model)
 

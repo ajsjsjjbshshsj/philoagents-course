@@ -17,7 +17,7 @@ from philoagents.application.conversation_service.workflow.chains import (
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.application.conversation_service.workflow.tools import get_tools
 from philoagents.application.rag.english import context
-from philoagents.domain.readings import check_reading, reading_for
+from philoagents.domain.readings import UnsupportedAnswer, check_reading, reading_for
 from philoagents.config import settings
 from philoagents.infrastructure import companions
 from philoagents.domain.cast import GUESTS, PORTRAITS
@@ -79,7 +79,7 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                     evidence.add_reading(speaker, note)
         facts = await asyncio.to_thread(context, speaker, question) or facts
         if note:
-            facts = f"{facts}\n\n【编者导读】{note.reference}\n{note.summary}".strip()
+            facts = f"{facts}\n\n【核对要点】{note.reference}\n{note.summary}".strip()
     if portrait and isinstance(messages[-1], ToolMessage):
         facts = state.get("initial_lookup") or facts
         conversation_chain = get_philosopher_response_chain(with_tools=False)
@@ -120,36 +120,50 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             brevity(latest.content)
             + "先讲问题的直接答案与理由，再点明具体书名。只讲足以回答的内容，随后停止。"
             "用自己的口吻，不要以第三人称介绍自己。区分记述者说了什么和自己从中推断了什么。"
-            "编者导读如切题，优先依据它列出的事实和限制条件。原文与解读的作者须分清。"
+            "优先保留核对要点中的适用条件和比较基准。只报作品或研究者，别念栏目名或提到编者。"
             "别把单个例子的数字、概率或实验现象推广为一般规律。缺依据就指出缺哪一点。"
         )))
-    with measure("model"):
-        response = await conversation_chain.ainvoke(
-            {
-                "messages": messages,
-                "turn_directive": directives,
-                "philosopher_context": facts,
-                "guest_name": GUESTS[speaker].zh if speaker in GUESTS else "",
-                "philosopher_name": state["philosopher_name"],
-                "philosopher_perspective": state["philosopher_perspective"],
-                "philosopher_style": state["philosopher_style"],
-                "summary": summary,
-            },
-            config,
-        )
-
-    if not response.tool_calls and not response.content.strip():
-        raise ValueError("Missing model response")
-    if portrait and response.tool_calls:
-        # The next call sees both this material and the tool result. Clear the
-        # temporary copy before publishing the completed checkpoint.
-        return {"messages": response, "initial_lookup": facts}
-    if portrait and not response.tool_calls:
+    inputs = {
+        "messages": messages,
+        "turn_directive": directives,
+        "philosopher_context": facts,
+        "guest_name": GUESTS[speaker].zh if speaker in GUESTS else "",
+        "philosopher_name": state["philosopher_name"],
+        "philosopher_perspective": state["philosopher_perspective"],
+        "philosopher_style": state["philosopher_style"],
+        "summary": summary,
+    }
+    # A tool follow-up already consumes the second call. Only a rejected
+    # first draft can use that slot for revision, with no tools or new search.
+    can_revise = isinstance(state["messages"][-1], HumanMessage)
+    while True:
+        with measure("model"):
+            response = await conversation_chain.ainvoke(inputs, config)
+        if not response.tool_calls and not response.content.strip():
+            raise ValueError("Missing model response")
+        if not portrait:
+            return {"messages": response}
+        if response.tool_calls:
+            if not can_revise:
+                raise ValueError("Unexpected follow-up tool request")
+            return {"messages": response, "initial_lookup": facts}
         body, emotion = visible_reply(response.content)
         if not body.strip():
             raise ValueError("Missing visible dialogue")
-        if latest is not None:
-            check_reading(speaker, latest.content, body)
+        try:
+            if latest is not None:
+                check_reading(speaker, latest.content, body)
+        except UnsupportedAnswer as error:
+            if not can_revise:
+                raise
+            can_revise = False
+            conversation_chain = get_philosopher_response_chain(for_sources=True)
+            correction = SystemMessage(content=(
+                "重新独立回答本轮原问题。上次草稿的问题：" + str(error)
+                + "只用资料支持的事实，保留必要条件和出处。直接给出对白，不提检查过程。"
+            ))
+            inputs = {**inputs, "turn_directive": [*directives, correction]}
+            continue
         response = response.model_copy(update={
             "content": body,
             "response_metadata": {**response.response_metadata, "emotion": emotion},
@@ -158,7 +172,6 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             "turn_index": state.get("turn_index", 0) + 1,
         }
         return {"messages": response, "emotion": emotion, "initial_lookup": "", **progress}
-    return {"messages": response}
 
 
 async def summarize_conversation_node(state: PhilosopherState):

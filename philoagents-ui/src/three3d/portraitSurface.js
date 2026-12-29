@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { emotions, portraitURL } from '../classes/SocratesPortrait.js';
+import { emotions, loadPortrait } from '../classes/SocratesPortrait.js';
 
 const FADE_MS = 200;
 const LAYERS = 'assets/portraits/socrates/layers/';
@@ -131,7 +131,9 @@ export function portraitSurface(id) {
     if (textures.has(key) || pending.has(key)) return;
     pending.add(key);
     try {
-      const photo = await load(portraitURL(key, id), true);
+      const photo = new THREE.Texture(await loadPortrait(key, id));
+      photo.colorSpace = THREE.SRGBColorSpace;
+      photo.needsUpdate = true;
       const aspect = photo.image.width / photo.image.height;
       const inset = aspect > .65 ? .95 : .978;
       const face = { ...layer(), photo,

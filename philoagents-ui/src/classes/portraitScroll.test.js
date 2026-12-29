@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import SocratesPortrait from './SocratesPortrait.js';
+import SocratesPortrait, { readingEdge } from './SocratesPortrait.js';
+
+test('only hide a partial line while more text remains', () => {
+  assert.equal(readingEdge(162, 60, 35, 30), 7);
+  assert.equal(readingEdge(162, 0, 35, 30), 0);
+  assert.equal(readingEdge(162, 80, -18, 30), 0);
+  assert.equal(readingEdge(22, 80, 0, 30), 0);
+});
 
 test('a new question starts at the top and partial replies respect manual scrolling', () => {
   const lines = { scrollTop: 42, scrollHeight: 900 };

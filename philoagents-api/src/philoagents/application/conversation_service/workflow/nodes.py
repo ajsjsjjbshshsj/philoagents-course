@@ -26,6 +26,7 @@ from philoagents.domain.dialogue_style import (
     RECALL_CUE, asks_for_source, brevity, independent, research_question, standalone_source_question,
 )
 from philoagents.domain.emotion import DIALOGUE_START, EMOTIONS, visible_reply
+from philoagents.domain.source_checks import check_source_reply
 from philoagents.domain.temporary_reply import InsufficientEvidence
 
 
@@ -166,6 +167,8 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             "优先保留核对要点中的适用条件和比较基准。只报作品或研究者，别念栏目名或提到编者。"
             "别把单个例子的数字、概率或实验现象推广为一般规律。缺依据就指出缺哪一点。"
             "只用直接相关的片段。分别核对每个对象、条件、操作和结论，不拼接不同论证或实验。"
+            "能做到不等于非如此不可，例子不是充要条件。中文问题用全中文释义，避免混入外文单词。"
+            "通常只写中文书名。无须报页码或小节号，若必须写则逐一对照正文，不把下节标题算作内容。"
             "限定结论的强弱，不可将局部限制夸大成全盘否定。区分行动主体和作用对象。"
             "只讲题目所问的一层，省略未问的旁证。百科解读不能当作原著引文。"
             "若片段未支持所问，明确说手边材料不足，不猜书名、章节或引文。"
@@ -205,6 +208,8 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         body, emotion = visible_reply(response.content)
         if (source_question or planned) and body.strip(" 。！\n") == "资料不足":
             raise InsufficientEvidence()
+        if source_question or planned:
+            check_source_reply(latest.content, body, facts)
         if not body.strip():
             raise ValueError("Missing visible dialogue")
         try:

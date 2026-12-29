@@ -28,6 +28,8 @@ dependencies = [
     "pydantic>=2.10.6",
     "datasketch>=1.6.5",
     "pypdf>=6.0,<7",
+    "onnxruntime==1.22.1",
+    "tokenizers>=0.21,<0.22",
 ]
 
 [dependency-groups]

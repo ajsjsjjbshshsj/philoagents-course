@@ -38,10 +38,11 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--model", type=Path, default=ROOT / ".knowledge-cache/models/bge-m3")
     cli.add_argument("--device", default="cuda")
+    cli.add_argument("--bundle", choices=("library", "chapters"), default="library")
     options = cli.parse_args()
-    catalog = OUTPUT / "library.json"
+    catalog = OUTPUT / (options.bundle + ".json")
     meta = json.loads(catalog.read_bytes())
-    raw = gzip.decompress((OUTPUT / "library.json.gz").read_bytes())
+    raw = gzip.decompress(catalog.with_suffix(".json.gz").read_bytes())
     if hashlib.sha256(raw).hexdigest() != meta["sha256"]:
         raise ValueError("Text checksum mismatch")
     texts = [part["text"] for book in json.loads(raw) for part in book]
@@ -53,7 +54,7 @@ def main():
     data = np.rint(127 * matrix / peaks).astype(np.int8).tobytes()
     meta["vectors"] = dict(model="BAAI/bge-m3", dimension=1024, rows=len(texts),
                            textSHA256=meta["sha256"], sha256=hashlib.sha256(data).hexdigest())
-    (OUTPUT / "library.i8").write_bytes(data)
+    catalog.with_suffix(".i8").write_bytes(data)
     catalog.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
 
 

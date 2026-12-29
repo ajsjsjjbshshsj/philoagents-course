@@ -45,6 +45,13 @@ export function setPortrait(image, emotion, id) {
   loadPortrait(emotion, id).then(loaded => { image.src = loaded.src; }, () => image.onerror());
 }
 
+// Clip only the unfinished bottom line, without changing scrollHeight or the scroll anchor.
+export function readingEdge(height, remaining, offset, step) {
+  if (remaining <= 1 || !(step > 0) || height - offset < step) return 0;
+  const cut = (height - offset) % step;
+  return cut < 1 || step - cut < 1 ? 0 : Math.ceil(cut);
+}
+
 export default class SocratesPortrait {
   constructor(onClose, onSelect, onEmotion, onSend) {
     this.onEmotion = onEmotion;
@@ -61,6 +68,7 @@ export default class SocratesPortrait {
             <button type="button" class="player-line" title="点击对白刻入石板"></button>
             <button type="button" class="sage-line" title="点击对白刻入石板"></button>
           </div>
+          <button class="socrates-more" type="button" hidden>继续阅读 ↓</button>
           <div class="socrates-entry">
             <div class="socrates-input-row" hidden>
               <button type="button" class="socrates-send">发送</button>
@@ -85,6 +93,29 @@ export default class SocratesPortrait {
       if (this.turn) onSelect(this.turn);
     };
     document.body.append(this.root);
+    const lines = this.sage.parentElement;
+    const more = this.root.querySelector('.socrates-more');
+    const refresh = () => {
+      if (!lines.clientHeight) return;
+      const height = lines.clientHeight;
+      const overflow = lines.scrollHeight - height;
+      const remaining = overflow - lines.scrollTop;
+      more.hidden = overflow <= 1;
+      more.textContent = remaining <= 1 ? '返回开头 ↑' : '继续阅读 ↓';
+      const bottom = lines.getBoundingClientRect().top + height;
+      const last = this.sage.textContent && this.sage.getBoundingClientRect().top < bottom
+        ? this.sage : this.player;
+      const offset = last.getBoundingClientRect().top - (bottom - height);
+      const step = parseFloat(getComputedStyle(last).lineHeight);
+      const cut = readingEdge(height, remaining, offset, step);
+      lines.style.clipPath = cut ? 'inset(0 0 ' + cut + 'px)' : '';
+      more.onclick = () => {
+        lines.scrollTop = remaining <= 1 ? 0 : lines.scrollTop + Math.max(1, height - cut - step);
+      };
+    };
+    lines.addEventListener('scroll', refresh, { passive: true });
+    const observer = new ResizeObserver(() => requestAnimationFrame(refresh));
+    for (const el of [lines, this.sage, this.player]) observer.observe(el);
   }
 
   setInputVisible(visible) {

@@ -1,0 +1,393 @@
+{
+  "sha256": "2d22516852ec6366f74ad6e6c094964321add29b42c5a22fb902388e6b272afb",
+  "works": [
+    {
+      "speaker": "turing",
+      "title": "Computing Machinery and Intelligence",
+      "source": "https://courses.csail.mit.edu/6.803/pdf/turing.pdf",
+      "sha256": "d6873b575041ea458b90aab20a2ef4d91c57954dd60956e57934f3e08931af55",
+      "sections": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          7,
+          20
+        ]
+      ],
+      "stop": null,
+      "count": 88,
+      "partsSHA256": "8611b81e5a76a3ab1e322e1e260fdce815840ee9aef5c336ce56c48730513ae9"
+    },
+    {
+      "speaker": "turing",
+      "title": "On Computable Numbers",
+      "source": "https://www.cs.virginia.edu/~robins/Turing_Paper_1936.pdf",
+      "sha256": "a126650c315e998ba96ea8248a60bde0afe60fec3e810acfc2b6c70d3b0e9f36",
+      "sections": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          5,
+          10
+        ],
+        [
+          6,
+          12
+        ],
+        [
+          7,
+          14
+        ],
+        [
+          8,
+          17
+        ],
+        [
+          9,
+          20
+        ],
+        [
+          10,
+          25
+        ]
+      ],
+      "stop": 10,
+      "count": 62,
+      "partsSHA256": "ce31d89dca9354b8eeb8f56b41ebac426478e86e16d6deccc106dd26b6086c03"
+    },
+    {
+      "speaker": "von-neumann",
+      "title": "First Draft of a Report on the EDVAC",
+      "source": "https://ics.uci.edu/~jajones/INF102-S18/readings/01_vonneumann.pdf",
+      "sha256": "8bd14fa458b860919a661164201ca742b847515bc4c3bffd4a6fa5ac418d53ca",
+      "sections": [
+        [
+          1,
+          7
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          3,
+          10
+        ],
+        [
+          4,
+          10
+        ],
+        [
+          5,
+          12
+        ],
+        [
+          6,
+          14
+        ],
+        [
+          7,
+          17
+        ],
+        [
+          8,
+          21
+        ],
+        [
+          9,
+          24
+        ]
+      ],
+      "stop": 9,
+      "count": 71,
+      "partsSHA256": "a83359018a5f90cca22d8b4c3f35e534554bb597b447af25b81088df225ced61"
+    },
+    {
+      "speaker": "von-neumann",
+      "title": "Probabilistic Logics and the Synthesis of Reliable Organisms from Unreliable Components",
+      "source": "https://www.mit.edu/~6.454/papers/pierce_1952.pdf",
+      "sha256": "3850a1ad089153ee31699511c086bbb583b275e5b7c667c3dcf91e9155713813",
+      "sections": [
+        [
+          1,
+          9
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          4,
+          17
+        ],
+        [
+          5,
+          22
+        ],
+        [
+          6,
+          24
+        ],
+        [
+          7,
+          29
+        ],
+        [
+          8,
+          31
+        ],
+        [
+          9,
+          38
+        ],
+        [
+          10,
+          45
+        ],
+        [
+          11,
+          55
+        ]
+      ],
+      "stop": 11,
+      "count": 130,
+      "partsSHA256": "44be9121276199f545aceb95ef8a776dba910d4f186767e461e1eb4ab8b51cd0"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch04.htm",
+      "count": 20,
+      "partsSHA256": "36ba568b846ddfc8ee0d33731df5ab58c20495d7c98420510f46fc2b511940bd"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch06.htm",
+      "count": 30,
+      "partsSHA256": "f29d2a9bbd82727e52a3e92a38415436245967d8fbef6753f4929c4df0acaf78"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch07.htm",
+      "count": 27,
+      "partsSHA256": "57f593de7c2860d46cd8c6da8def3a7b646764b62ad3e02f8864403317ad79b4"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch14.htm",
+      "count": 24,
+      "partsSHA256": "87c1b27ba35f67f9010392871de0174bf7573867cc4f26cd76d9e97be34b04b5"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch16.htm",
+      "count": 29,
+      "partsSHA256": "1423cde14876063bbb330a8ea31d76a971db3d217d546ff86a30ca9160f2a9fd"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch17.htm",
+      "count": 50,
+      "partsSHA256": "574c4dca70eec96f7e2318ca66b8987b72ce436a377f8602cb92e751c0d77dbe"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch20.htm",
+      "count": 25,
+      "partsSHA256": "93d0b8fdd8862089a04717fda1196c64f750e243873961c1bd3d6536f2374bb5"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch21.htm",
+      "count": 43,
+      "partsSHA256": "ef2f761162df6f3fc5839591fc15eb78648119fa06634d8cfce7abff85c798fc"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch23.htm",
+      "count": 92,
+      "partsSHA256": "9423fbb8c0a30a1745f78afb3d5f9d8be195e27015f8a1c1ae33bbaec5007bcd"
+    },
+    {
+      "speaker": "hegel",
+      "title": "Phenomenology of Spirit — Lordship and Bondage",
+      "source": "https://www.marxists.org/reference/archive/hegel/works/ph/phba.htm",
+      "count": 27,
+      "partsSHA256": "58f2fb1727c2c9aebc979eb3a008fff4475e48175640cd93d6eb69ee07997a2c"
+    },
+    {
+      "speaker": "hegel",
+      "title": "Phenomenology of Spirit — Sense-Certainty",
+      "source": "https://www.marxists.org/reference/archive/hegel/works/ph/phaa.htm",
+      "count": 27,
+      "partsSHA256": "5e778d072bfe328fb8975434395375ddc757b49d351273dfb496902df41a821a"
+    },
+    {
+      "speaker": "newton",
+      "title": "Principia — Definitions, Laws and Scholium",
+      "source": "https://www.marxists.org/reference/subject/philosophy/works/en/newton.htm",
+      "count": 64,
+      "partsSHA256": "9103307ef363509243e8068019a353c4888d76183d1237e4d5348c4ed8575c4b"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch01.htm",
+      "count": 2,
+      "partsSHA256": "ad1a57ceccf917483cc0c2f4635c849d17cec086008a19ae5de44f5f22e3e659"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch02.htm",
+      "count": 43,
+      "partsSHA256": "2d240648c93495785e5c5c01dc9a1d5ae1b49e2076012a2e8fa3b37083b0e0b7"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch03.htm",
+      "count": 27,
+      "partsSHA256": "5247e2e06a2156e3665844106916fc40591eb59e5e43d9b22eb0a95af57cdf87"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch05.htm",
+      "count": 15,
+      "partsSHA256": "eaadc3c2ebdb9251bc158a0cace99690710a2ddf06bf7bbc4498d921050f44bf"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch08.htm",
+      "count": 37,
+      "partsSHA256": "d7b4e506302e51154f5574d707e7d4d0643db4309d0f4d31d03ff42813a39887"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch09.htm",
+      "count": 10,
+      "partsSHA256": "5d55ccbb5a6b757abac5876d2b7a2213efa565b896f68c1e0d2a9365717c5c97"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch10.htm",
+      "count": 43,
+      "partsSHA256": "a3950fd700068b5750d79d0d64a34aaec3ddcefb12078bbeeb90beec0414d99c"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch11.htm",
+      "count": 27,
+      "partsSHA256": "40889492265adbcfee50666a6620472a5fd098549d1058b1e6381b2c81b69883"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch12.htm",
+      "count": 39,
+      "partsSHA256": "b948e0310ef8241dfbc7227e0aff0543f223b41739c241749d08817251740eaa"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch13.htm",
+      "count": 24,
+      "partsSHA256": "2380c3ad99f0ae0a0e5724e5ab9f086514eac172f2733171661ef674cae24234"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch15.htm",
+      "count": 37,
+      "partsSHA256": "b390225fec0c0ff32d5eb594bb86571b56df731e498190a8ba91fe02b97240a0"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch18.htm",
+      "count": 23,
+      "partsSHA256": "5083905fadd31ed27d30373efc144931d56825899bba0ec98dc2dc9a500dc0a6"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch19.htm",
+      "count": 34,
+      "partsSHA256": "838f159f0350085b645fa3b2e319d508128d55fbb074c0084d22893c30833453"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch22.htm",
+      "count": 45,
+      "partsSHA256": "c1ae36e293e405e62f2b0bdb5fa18b815e7a75ec9079a52eb74286712cec7949"
+    },
+    {
+      "speaker": "keynes",
+      "title": "The General Theory of Employment, Interest and Money",
+      "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch24.htm",
+      "count": 26,
+      "partsSHA256": "c3bcba6de0d9e5bf7431c8e3845472885fd32786a2c24ce9d83bbcec46da5a44"
+    }
+  ],
+  "vectors": {
+    "model": "BAAI/bge-m3",
+    "dimension": 1024,
+    "rows": 1241,
+    "textSHA256": "2d22516852ec6366f74ad6e6c094964321add29b42c5a22fb902388e6b272afb",
+    "sha256": "01ee9485c07535a283e51d2a4d740e3dded382748dcb9b35cfb3e50f7ed3b3da"
+  }
+}

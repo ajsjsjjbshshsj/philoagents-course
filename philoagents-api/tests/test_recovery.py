@@ -180,3 +180,44 @@ def test_http_wrong_code_and_rate_limit(api, monkeypatch):
         client.post("/recovery/restore", json={"code": "nope"}, headers=headers)
     blocked = client.post("/recovery/restore", json={"code": "nope"}, headers=headers)
     assert blocked.status_code == 429
+
+
+def test_status_reads_do_not_exhaust_issue_or_revoke(api, monkeypatch):
+    monkeypatch.setattr(settings, "RATE_LIMIT_WINDOW_SECONDS", 60)
+    client = TestClient(api.app)
+    player = str(uuid.uuid4())
+    headers = _auth(player)
+    key = str(uuid.uuid4())
+
+    for _ in range(12):
+        status = client.post("/recovery/status", json={}, headers=headers)
+        assert status.status_code == 200
+        assert status.json()["has_code"] is False
+
+    issued = client.post(
+        "/recovery/issue",
+        json={"companion_key": key},
+        headers=headers,
+    )
+    assert issued.status_code == 200
+    revoked = client.post("/recovery/revoke", json={}, headers=headers)
+    assert revoked.status_code == 200
+
+    rate_limit._recent.clear()
+    for _ in range(8):
+        assert (
+            client.post(
+                "/recovery/issue",
+                json={"companion_key": key},
+                headers=headers,
+            ).status_code
+            == 200
+        )
+    blocked = client.post(
+        "/recovery/issue",
+        json={"companion_key": key},
+        headers=headers,
+    )
+    assert blocked.status_code == 429
+    still_readable = client.post("/recovery/status", json={}, headers=headers)
+    assert still_readable.status_code == 200

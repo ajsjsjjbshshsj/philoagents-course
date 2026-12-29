@@ -4,6 +4,9 @@ import {
   applyRestoredIdentity,
   formatRecoveryCode,
   issueRecoveryCode,
+  markLocalProgress,
+  recoveryButtons,
+  recoveryInputError,
   recoveryStatus,
   restoreRecoveryCode,
   revokeRecoveryCode,
@@ -48,34 +51,44 @@ export function mountRecoveryPanel() {
   const codeBox = dialog.querySelector('.recovery-code');
   const message = dialog.querySelector('.recovery-message');
   const input = dialog.querySelector('#recovery-input');
+  const issueBtn = dialog.querySelector('[data-act=issue]');
   const copyBtn = dialog.querySelector('[data-act=copy]');
   const rotateBtn = dialog.querySelector('[data-act=rotate]');
   const revokeBtn = dialog.querySelector('[data-act=revoke]');
   let currentCode = '';
+  let hasCode = false;
 
   const setMessage = (text) => {
     message.textContent = text || '';
+  };
+
+  const syncButtons = () => {
+    const visible = recoveryButtons({ hasCode, showingCode: Boolean(currentCode) });
+    issueBtn.hidden = !visible.issue;
+    copyBtn.hidden = !visible.copy;
+    rotateBtn.hidden = !visible.rotate;
+    revokeBtn.hidden = !visible.revoke;
   };
 
   const showCode = (code) => {
     currentCode = formatRecoveryCode(code) || code;
     codeBox.hidden = !currentCode;
     codeBox.textContent = currentCode;
-    copyBtn.hidden = rotateBtn.hidden = revokeBtn.hidden = !currentCode;
+    if (currentCode) hasCode = true;
+    syncButtons();
   };
 
   async function refreshStatus() {
     status.textContent = '正在查看…';
     try {
       const data = await recoveryStatus();
-      status.textContent = data.has_code
+      hasCode = Boolean(data.has_code);
+      if (hasCode) markLocalProgress();
+      status.textContent = hasCode
         ? '已保存恢复码。完整码只在生成或重新生成时显示一次。'
         : '尚未生成恢复码。';
-      if (!data.has_code) showCode('');
-      else {
-        rotateBtn.hidden = revokeBtn.hidden = false;
-        copyBtn.hidden = !currentCode;
-      }
+      if (!hasCode) showCode('');
+      else syncButtons();
     } catch (error) {
       status.textContent = error.message || '暂时无法查看恢复码状态。';
     }
@@ -95,7 +108,7 @@ export function mountRecoveryPanel() {
   }
 
   dialog.querySelector('#recovery-close').onclick = () => dialog.close();
-  dialog.querySelector('[data-act=issue]').onclick = () => issue(false);
+  issueBtn.onclick = () => issue(false);
   rotateBtn.onclick = () => issue(true);
   copyBtn.onclick = async () => {
     if (!currentCode) return;
@@ -110,6 +123,7 @@ export function mountRecoveryPanel() {
     if (!confirm('作废后，旧恢复码立即失效。确定继续？')) return;
     try {
       await revokeRecoveryCode();
+      hasCode = false;
       showCode('');
       status.textContent = '恢复码已作废。';
       setMessage('');
@@ -118,15 +132,15 @@ export function mountRecoveryPanel() {
     }
   };
   dialog.querySelector('[data-act=restore]').onclick = async () => {
-    const code = input.value.trim();
-    if (!code) {
-      setMessage('请输入恢复码。');
+    const problem = recoveryInputError(input.value);
+    if (problem) {
+      setMessage(problem);
       return;
     }
     if (shouldConfirmOverwrite() && !confirm(OVERWRITE_NOTICE)) return;
     setMessage('正在恢复…');
     try {
-      const data = await restoreRecoveryCode(code);
+      const data = await restoreRecoveryCode(input.value.trim());
       applyRestoredIdentity(data);
       setMessage('已恢复，正在重新载入…');
       location.reload();
@@ -145,6 +159,8 @@ export function mountRecoveryPanel() {
     dialog.showModal();
     refreshStatus();
   };
+
+  syncButtons();
 
   return {
     dialog,

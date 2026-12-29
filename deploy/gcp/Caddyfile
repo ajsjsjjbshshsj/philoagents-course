@@ -4,7 +4,7 @@
         not header Origin {$GAME_ORIGIN}
     }
     respond @wrongOrigin 403
-    @api path /health /events /companions/* /session /socrates/opening /portraits/*/opening /chat /ws/chat /chat-history/* /reset-memory
+    @api path /health /events /companions/* /session /recovery/* /socrates/opening /portraits/*/opening /chat /ws/chat /chat-history/* /reset-memory
     handle @api {
         request_body {
             max_size 32KB

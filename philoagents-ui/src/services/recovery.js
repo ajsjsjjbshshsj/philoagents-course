@@ -6,6 +6,7 @@ import { adoptSession, authHeaders, forgetSession, getSession } from './session.
 const PLAYER_ID_KEY = 'philoagents_player_id';
 const SESSION_KEY = 'philoagents_session';
 const NOTEBOOK_KEY = 'philoagents_notebook_v1';
+export const PROGRESS_KEY = 'philoagents_local_progress';
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 export const PRIVACY_NOTICE =
@@ -13,6 +14,26 @@ export const PRIVACY_NOTICE =
 
 export const OVERWRITE_NOTICE =
   '当前浏览器已有本地进度。导入恢复码会覆盖本机身份，这台设备上未另行保存的进度将无法找回。确定继续？';
+
+function readItem(storage, key) {
+  try {
+    return storage?.getItem(key) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function snapshotIdentity(storage = globalThis.localStorage) {
+  return {
+    player: readItem(storage, PLAYER_ID_KEY),
+    session: readItem(storage, SESSION_KEY),
+    notebook: readItem(storage, NOTEBOOK_KEY),
+    progress: readItem(storage, PROGRESS_KEY),
+  };
+}
+
+// Capture identity before 3D init or the recovery panel auto-creates blank keys.
+const PAGE_BOOT = snapshotIdentity();
 
 export function normalizeRecoveryCode(raw) {
   if (!raw) return '';
@@ -32,20 +53,64 @@ export function formatRecoveryCode(raw) {
   return normalized.match(/.{4}/g).join('-');
 }
 
-export function hasLocalProgress(storage = globalThis.localStorage) {
+export function recoveryInputError(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '请输入恢复码。';
+  if (!normalizeRecoveryCode(trimmed)) return '恢复码格式不正确。';
+  return '';
+}
+
+export function markLocalProgress(storage = globalThis.localStorage) {
   try {
-    return Boolean(
-      storage.getItem(PLAYER_ID_KEY) ||
-        storage.getItem(SESSION_KEY) ||
-        storage.getItem(NOTEBOOK_KEY),
-    );
+    storage.setItem(PROGRESS_KEY, '1');
+  } catch {
+    /* ignore quota / private-mode failures */
+  }
+}
+
+export function notebookHasSavedProgress(doc) {
+  if (!doc) return false;
+  return Boolean(
+    (Array.isArray(doc.notes) && doc.notes.length) ||
+      doc.pending ||
+      (doc.rapport && Number(doc.rapport.points) > 0),
+  );
+}
+
+function identityPresent(snapshot) {
+  return Boolean(
+    snapshot?.player || snapshot?.session || snapshot?.notebook || snapshot?.progress,
+  );
+}
+
+export function hasLocalProgress(
+  storage = globalThis.localStorage,
+  preexisting = storage === globalThis.localStorage ? PAGE_BOOT : null,
+) {
+  try {
+    if (readItem(storage, PROGRESS_KEY)) return true;
+    // A previous visit already stored identity keys. Keys created after this
+    // page loaded are treated as a blank auto-initialized identity.
+    return identityPresent(preexisting);
   } catch {
     return false;
   }
 }
 
-export function shouldConfirmOverwrite(storage = globalThis.localStorage) {
-  return hasLocalProgress(storage);
+export function shouldConfirmOverwrite(
+  storage = globalThis.localStorage,
+  preexisting = storage === globalThis.localStorage ? PAGE_BOOT : null,
+) {
+  return hasLocalProgress(storage, preexisting);
+}
+
+export function recoveryButtons({ hasCode = false, showingCode = false } = {}) {
+  return {
+    issue: !hasCode,
+    copy: Boolean(showingCode),
+    rotate: Boolean(hasCode),
+    revoke: Boolean(hasCode),
+  };
 }
 
 export function applyRestoredIdentity(payload, storage = globalThis.localStorage) {
@@ -64,6 +129,7 @@ export function applyRestoredIdentity(payload, storage = globalThis.localStorage
     forgetSession();
   }
   storage.setItem(PLAYER_ID_KEY, payload.player_id);
+  markLocalProgress(storage);
   return {
     player_id: getPlayerId(),
     companion_key: getCompanionKey(),
@@ -107,7 +173,10 @@ export function recoveryStatus() {
 export function issueRecoveryCode() {
   const companion_key = getCompanionKey();
   if (!companion_key) throw new Error('当前浏览器无法保存札记标识');
-  return recoveryRequest('/recovery/issue', { companion_key });
+  return recoveryRequest('/recovery/issue', { companion_key }).then((data) => {
+    markLocalProgress();
+    return data;
+  });
 }
 
 export function revokeRecoveryCode() {

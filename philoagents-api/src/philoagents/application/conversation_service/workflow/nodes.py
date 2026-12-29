@@ -17,7 +17,7 @@ from philoagents.application.conversation_service.workflow.chains import (
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.application.conversation_service.workflow.tools import get_tools
 from philoagents.application.rag.english import context
-from philoagents.domain.readings import UnsupportedAnswer, check_reading, reading_for
+from philoagents.domain.readings import UnsupportedAnswer, check_reading, reading_for, source_guidance
 from philoagents.config import settings
 from philoagents.infrastructure import companions
 from philoagents.domain.cast import GUESTS, PORTRAITS
@@ -25,6 +25,10 @@ from philoagents.domain.dialogue_style import (
     RECALL_CUE, asks_for_source, brevity, independent, standalone_source_question,
 )
 from philoagents.domain.emotion import DIALOGUE_START, EMOTIONS, visible_reply
+
+
+FIRST_REPLY_SECONDS = 18
+FOLLOWUP_SECONDS = 12
 
 
 def _is_lookup(message):
@@ -122,6 +126,7 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             "用自己的口吻，不要以第三人称介绍自己。区分记述者说了什么和自己从中推断了什么。"
             "优先保留核对要点中的适用条件和比较基准。只报作品或研究者，别念栏目名或提到编者。"
             "别把单个例子的数字、概率或实验现象推广为一般规律。缺依据就指出缺哪一点。"
+            + source_guidance(speaker, latest.content)
         )))
     inputs = {
         "messages": messages,
@@ -136,9 +141,12 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     # A tool follow-up already consumes the second call. Only a rejected
     # first draft can use that slot for revision, with no tools or new search.
     can_revise = isinstance(state["messages"][-1], HumanMessage)
+    phase = "initial" if can_revise else "after_tool"
     while True:
-        with measure("model"):
-            response = await conversation_chain.ainvoke(inputs, config)
+        seconds = FIRST_REPLY_SECONDS if phase == "initial" else FOLLOWUP_SECONDS
+        with measure("model", phase=phase) as evidence:
+            async with asyncio.timeout(seconds if portrait else None):
+                response = await conversation_chain.ainvoke(inputs, config)
         if not response.tool_calls and not response.content.strip():
             raise ValueError("Missing model response")
         if not portrait:
@@ -154,9 +162,12 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             if latest is not None:
                 check_reading(speaker, latest.content, body)
         except UnsupportedAnswer as error:
+            if evidence is not None:
+                evidence.attempts[-1]["status"] = "rejected"
             if not can_revise:
                 raise
             can_revise = False
+            phase = "revision"
             conversation_chain = get_philosopher_response_chain(for_sources=True)
             correction = SystemMessage(content=(
                 "重新独立回答本轮原问题。上次草稿的问题：" + str(error)

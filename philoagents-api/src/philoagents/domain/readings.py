@@ -45,10 +45,10 @@ READINGS = {
         "原文节选“道之以德，齐之以礼，有耻且格”。本章将政令刑罚下的避罚同德行示范、礼的规范下自觉知耻并改正相对照。",
     ),
     "newton": Reading(
-        r"色散|单色光|(?=.*(?:棱镜|白光|光谱))(?=.*(?:色|折射|分光|光谱|太阳光))|dispersion of light|monochromatic",
+        r"色散|单色光|(?=.*棱镜)(?=.*白光)|(?=.*(?:棱镜|白光|光谱))(?=.*(?:色|折射|分光|光谱|太阳光))|dispersion of light|monochromatic",
         "牛顿《光学》第一卷，第一、二部分",
         "https://www.gutenberg.org/files/33504/33504-h/33504-h.htm",
-        "太阳白光含有折射程度不同的光。入射条件相同时，紫光比红光偏折更多，棱镜将各色分开。再折射实验须先从光谱分离出近似单色光，才观察到它仍保留原色。",
+        "太阳白光含有不同波长的光，玻璃对它们的折射率不同。同一入射条件下紫光比红光偏折更多。检验颜色不变须先分离出近似单色光，再折射仍保留原色。另一个显色实验用两平行棱镜同向折射，在倾斜的纸上颜色更明显。",
     ),
     "hegel": Reading(
         r"主奴|(?=.*主人)(?=.*(?:奴|承认))|相互承认|lordship|master.slave",
@@ -72,13 +72,13 @@ READINGS = {
         r"模仿游戏|图灵测试|机器.{0,5}思考|imitation game|turing test",
         "图灵《计算机器与智能》第一节，模仿游戏",
         "https://courses.csail.mit.edu/6.803/pdf/turing.pdf",
-        "图灵将思考的定义争论换成较明确的问题。原游戏由一男一女与询问者文字问答。机器代替男方 A 后，询问者误判身份的频率是否与原游戏一样高？这个比较没有证明意识或思考的本质。",
+        "原模仿游戏中，一男一女用文字回答，询问者判断谁是男方、谁是女方。让机器替代男方，再比较询问者误判身份的频率是否和原游戏一样高。用这个可比较的问题替代对思考一词的定义之争，不证明意识的本质。",
     ),
     "von-neumann": Reading(
         r"零和(?:游戏|博弈)|混合策略|纯策略|鞍点|极小极大|极大极小|混合战略|猜硬币|mixed strateg|zero.sum|saddle point|minimax",
         "Y. Narahari《博弈论》讲义第10章，两人零和博弈",
         "https://gtl.csa.iisc.ac.in/gametheory/ln/ncp10-zerosum.pdf",
-        "有限双人零和博弈中，有鞍点就存在纯策略均衡。没有鞍点时，任何固定出招组合都给至少一方留下改进机会。按收益矩阵选取最优混合策略，能保证自己的期望收益下限。各招概率由收益决定，等概率只是特例。",
+        "有限双人零和博弈中，鞍点对应纯策略均衡。没有鞍点时，任何一对纯策略中至少有一方可以单独改进；某一方仍可能有最优纯策略。最优混合策略按收益矩阵选概率，保证预期收益不低于博弈值。等概率只是特例。",
     ),
     "kant": Reading(
         r"绝对命令|定言命令|普遍法则|普遍立法|假承诺|虚假承诺|categorical imperative|universal law",
@@ -106,10 +106,67 @@ class UnsupportedAnswer(ValueError):
     """Use an explicitly labelled reading notice instead of committing this draft."""
 
 
+def source_guidance(speaker, question):
+    """Require the relevant comparison, not a catalogue of every related fact."""
+    if not reading_for(speaker, question):
+        return ""
+    if speaker == "von-neumann":
+        return ("区分一对策略与单独一方。无鞍点只说明双方不能同时以纯策略达到均衡。"
+                "点明一方仍可有最优纯策略。说到保底时，限定为按收益选出的最优策略。")
+    if speaker == "turing" and re.search(r"模仿游戏|图灵测试", question):
+        return "说清原来一男一女、机器替换男方、前后两组误判率的比较。"
+    if speaker == "newton":
+        return ("先解释色散。若要补实验，优先讲分离近似单色光后再折射仍保留原色。"
+                "不要混同双棱镜显色实验和检验单色光的实验。")
+    if speaker == "kant":
+        return "普遍化须说明行动者能同时意愿该准则成为普遍法则。"
+    if speaker == "keynes":
+        return "如需讲工人愿意接受的工资，明确为现行实际工资。"
+    return ""
+
+
+def _check_comparison(speaker, question, body):
+    if speaker == "turing" and re.search(r"模仿游戏|图灵测试", question) and re.search(
+        r"思考|代替|替代|误判|比较|怎么玩|如何进行", question
+    ):
+        if not ("男" in body and "女" in body
+                and re.search(r"机器|计算机|电脑", body)
+                and re.search(r"代替|取代|替代|换|替身|顶替|替下|代男|代A|扮演", body)
+                and re.search(r"误判|判断错误|判断错|认错|猜错|犯错|出错|分辨错|辨错", body)
+                and re.search(r"次数|比例|几率|一样多|率|常常", body)):
+            raise UnsupportedAnswer(source_guidance(speaker, question))
+    if speaker == "newton" and re.search(r"再折射|二次折射|第二[块个枚只]?棱镜|双棱镜", body):
+        if re.search(r"更明显|更显著|显色|更鲜明|更鲜艳", body):
+            if not all(term in body for term in ("平行", "倾斜")) or not re.search(r"同向|同一方向|相同方向", body):
+                raise UnsupportedAnswer("显色实验需平行棱镜同向折射及倾斜的纸面；也可只解释色散。")
+        if re.search(r"颜色不变|原色|色彩不变|色不变|保持.{0,3}颜色|颜色保持", body) and not re.search(
+            r"单色|单一颜色|单一色|同质光", body
+        ):
+            raise UnsupportedAnswer("要论证再折射后颜色不变，须说明先分离近似单色光。")
+
+
+def _check_strategy(body):
+    # No pure equilibrium is a statement about a pair. It does not exclude
+    # a pure maximin strategy for one player in a rectangular matrix.
+    for claim in re.split(r"[。！？；\n]", body):
+        if re.search(r"并非|不意味着|不代表|未必|不能说|不一定|不保证|无法保证|不能保证", claim):
+            continue
+        if re.search(
+            r"(?:任何|任一|每一|所有|任意).{0,5}(?:固定|纯策略).{0,10}(?:被|遭|可被|可供).{0,6}(?:利用|针对|击败|克制|破解)"
+            r"|(?:双方|两方|两人).{0,3}(?:都|均)(?:必须|只能|得|需要)(?:采用|使用)?(?:混合|随机)", claim
+        ) and not re.search(r"策略对|组合|至少一方|配硬币|猜硬币|猜拳|石头剪刀布", claim):
+            raise UnsupportedAnswer("无鞍点不排除一方有最优纯策略。请只讲双方不能同时固定出招达到均衡。")
+        if re.search(r"混合策略.{0,14}(?:保证|确保|锁定|保住|守住).{0,10}(?:下限|保底|博弈值|最低)", claim):
+            if not re.search(r"最优|最佳|极大极小|极小极大|恰当|合适|适当|按收益|依收益", claim):
+                raise UnsupportedAnswer("保证博弈值需要最优策略，不能泛指任意混合。")
+
+
 def check_reading(speaker, question, body):
     """Narrow checks for known contradictions and broken drafts, not a truth scorer."""
     if not reading_for(speaker, question):
         return
+    if asks_for_source(question) and re.search(r"[\u4e00-\u9fff]", body):
+        _check_comparison(speaker, question, body)
     if re.search(r"[\u4e00-\u9fff]_[a-z]+[\u4e00-\u9fff]", body, re.I):
         raise UnsupportedAnswer("有残缺的中英文拼接，改用完整中文。")
     if asks_for_source(question) and re.search(r"^[^。！？?]*[？?]", body) and not re.search(
@@ -126,6 +183,7 @@ def check_reading(speaker, question, body):
         raise UnsupportedAnswer("苏格拉底是书中讲述洞喻的对话人物，柏拉图是作者。")
     if speaker != "von-neumann":
         return
+    _check_strategy(body)
     # A distribution can be specified in a particular game. Reject generic
     # prescriptions, while allowing counterexamples and qualified claims.
     for claim in re.split(r"[。！？；\n]|但是|然而", body):

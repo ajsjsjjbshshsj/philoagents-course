@@ -282,7 +282,7 @@ async def answer_turn(payload, player, socket=None):
     meta = {}
     try:
         with collect(speaker) as evidence:
-            async with asyncio.timeout(105):
+            async with asyncio.timeout(35 if portrait else 105):
                 if socket is not None:
                     response = await stream_answer(socket, args, portrait, meta)
                 else:
@@ -299,10 +299,13 @@ async def answer_turn(payload, player, socket=None):
                 raise
             cause = cause.__cause__
         reason = failure_reason(error)
-        logger.warning("Dialogue generation unavailable (%s)", reason)
+        details = {"timing": evidence.timing()}
+        if evidence.sources:
+            details["sources"] = list(evidence.sources)
+        logger.warning("Dialogue generation unavailable (%s) %s", reason, details["timing"])
         if receipt:
-            return await asyncio.to_thread(receipt.fail, reason)
-        return temporary_reply(speaker, reason)
+            return await asyncio.to_thread(receipt.fail, reason, **details)
+        return {**temporary_reply(speaker, reason), **details}
 
     if evidence.sources:
         meta["sources"] = evidence.sources
@@ -317,10 +320,7 @@ async def answer_turn(payload, player, socket=None):
     if receipt:
         meta["kind"] = "saved"
         if evidence.model_calls:
-            meta["timing"] = {
-                "lookup_ms": evidence.lookup_ms, "model_ms": evidence.model_ms,
-                "model_calls": evidence.model_calls,
-            }
+            meta["timing"] = evidence.timing()
     return {"response": response, **meta}
 
 

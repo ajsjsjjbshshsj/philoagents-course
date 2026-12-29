@@ -150,7 +150,11 @@ def test_notice_is_not_a_turn(api, turns, monkeypatch, ws, reason):
         if reason == "empty":
             return "", {}
         if reason == "timeout":
-            raise TimeoutError()
+            from philoagents.application.conversation_service.turn_evidence import measure
+            with measure("lookup") as info:
+                info.add({"philosopher_id": "socrates", "text": "private"}, "Apology")
+            with measure("model"):
+                raise TimeoutError()
         if reason == "exception":
             raise RuntimeError("private upstream details")
         exc = RuntimeError("private upstream details")
@@ -177,6 +181,11 @@ def test_notice_is_not_a_turn(api, turns, monkeypatch, ws, reason):
         result = client.post("/chat", json=msg).json()
     assert result["kind"] == "fallback" and not result["response"]
     assert ("北京时间零点后再来" in result["notice"]) == (reason == "trial_budget")
+    if reason == "timeout":
+        assert result["reason"] == "timeout" and "超时" in result["notice"]
+        assert result["sources"] == [{"reference": "Apology"}]
+        assert result["timing"]["model_calls"] == 1
+        assert result["timing"]["attempts"][0]["status"] == "timeout"
     assert ("编者导读" in result["notice"]) == (reason == "unconfirmed_source")
     assert "private" not in str(result)
     assert client.post("/chat-history/socrates/receipt", json=msg).json() == result

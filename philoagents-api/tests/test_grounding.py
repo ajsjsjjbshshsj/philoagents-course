@@ -95,6 +95,20 @@ def test_followup_lookup_keeps_first_evidence_until_final_response(monkeypatch):
     ("marx", "剩余价值如何产生？", "编者指出来自劳动。", "我在《资本论》里分析了剩余劳动。"),
     ("plato", "洞穴寓言", "记述者苏格拉底", "我让苏格拉底讲述这个比喻。"),
     ("keynes", "有效需求", "劳动边际效用", "劳动的边际负效用"),
+    ("von-neumann", "无鞍点的零和博弈如何选择？", "任何固定出招都会被对手利用。",
+     "不存在纯策略均衡，但行方可以固定出招保住博弈值。"),
+    ("von-neumann", "无鞍点时如何混合策略？", "采用混合策略能锁定期望收益下限。",
+     "最优混合策略能保证博弈值。"),
+    ("von-neumann", "混合策略都可以吗？", "随意混合策略能保证博弈值。",
+     "任意混合策略不能保证博弈值。"),
+    ("von-neumann", "零和游戏一定要随机吗？", "无鞍点时双方都必须随机化。",
+     "并非双方都必须随机化。"),
+    ("turing", "模仿游戏如何代替机器能否思考？请说明出处。", "机器骗过询问者的频率与人无异。",
+     "原游戏一男一女，机器代替男方后，比较询问者的误判率。见《计算机器与智能》。"),
+    ("newton", "棱镜如何分开白光？请说明出处。", "双棱镜二次折射时色彩变化更显著。",
+     "在《光学》的双棱镜实验，两平行棱镜同向折射，倾斜纸面上颜色更明显。"),
+    ("newton", "用棱镜检验单色光，请说明出处。", "白光再折射仍保持原色。",
+     "《光学》先分离近似单色光，再折射仍保持原色。"),
 ])
 def test_known_failures_and_qualified_answers(speaker, question, wrong, valid):
     from philoagents.domain.readings import UnsupportedAnswer, check_reading
@@ -103,6 +117,14 @@ def test_known_failures_and_qualified_answers(speaker, question, wrong, valid):
         check_reading(speaker, question, wrong)
     check_reading(speaker, question, valid)
     check_reading(speaker, "最近怎么样？", wrong)
+
+
+def test_no_saddle_point_does_not_require_both_players_to_randomize():
+    matrix = [(0, 0), (1, -1), (-1, 1)]
+    assert max(map(min, matrix)) == 0 < min(map(max, zip(*matrix)))
+    assert min(matrix[0]) == max(sum(row) / 2 for row in matrix) == 0
+    note = reading_for("von-neumann", "没有鞍点时呢？")
+    assert "一方仍可能有最优纯策略" in note.summary
 
 
 def test_rejected_model_tokens_never_reach_the_wire_or_checkpoint(monkeypatch):
@@ -136,6 +158,9 @@ def test_rejected_model_tokens_never_reach_the_wire_or_checkpoint(monkeypatch):
         with collect("von-neumann") as evidence:
             assert [chunk async for chunk in service.get_streaming_response(*args)] == ["概率取决于收益。"]
             assert evidence.model_calls == 2
+            assert [(a["phase"], a["status"]) for a in evidence.attempts] == [
+                ("initial", "rejected"), ("revision", "returned")
+            ]
             assert len(evidence.sources) == 1
         result = (await graph.aget_state(config)).values
         assert "均匀混合" not in str(result) and "等概率混合" not in str(result)
@@ -143,6 +168,32 @@ def test_rejected_model_tokens_never_reach_the_wire_or_checkpoint(monkeypatch):
         assert len([m for m in result["messages"] if m.type == "human"]) == 1
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("revision", [False, True])
+def test_bounded_model_wait_and_stage(monkeypatch, revision):
+    chain = AsyncMock()
+
+    async def stall(*args):
+        if revision and chain.ainvoke.await_count == 1:
+            return AIMessage(content="任何固定出招都会被对手利用。<calm>")
+        await asyncio.sleep(3)
+        pytest.fail("timeout did not cancel the model")
+
+    chain.ainvoke.side_effect = stall
+    monkeypatch.setattr(nodes, "get_philosopher_response_chain", lambda **kwargs: chain)
+    monkeypatch.setattr(nodes, "context", lambda *_: "")
+    monkeypatch.setattr(nodes, "FIRST_REPLY_SECONDS", .02)
+    monkeypatch.setattr(nodes, "FOLLOWUP_SECONDS", .02)
+    state = dict(philosopher_id="von-neumann", philosopher_name="John von Neumann",
+                 philosopher_context="", philosopher_style="", philosopher_perspective="",
+                 messages=[HumanMessage(content="无鞍点时如何选择混合策略？")])
+    with collect("von-neumann") as evidence, pytest.raises(TimeoutError):
+        asyncio.run(nodes.conversation_node(state, {}))
+    assert evidence.model_calls == chain.ainvoke.await_count == 1 + revision
+    assert evidence.attempts[-1]["phase"] == ("revision" if revision else "initial")
+    assert evidence.attempts[-1]["status"] == "timeout"
+    assert "固定出招" not in str(evidence.timing())
 
 
 def test_tool_followup_cannot_start_another_model_call(monkeypatch):

@@ -112,6 +112,41 @@ async function test() {
     assert.deepEqual(loads.filter(path => path.includes('/socrates-calm.')).map(path => path.split('/').pop()),
       ['socrates-calm.webp', 'socrates-calm.png']);
     const text = '我认为勇气来自愿意面对自己的错误。';
+    await input.focus();
+    await input.dispatchEvent('compositionstart');
+    await input.fill('勇气');
+    await input.press('Enter');
+    await input.evaluate(field => {
+      field.dispatchEvent(new CompositionEvent('compositionend', {data: '勇气'}));
+      field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    });
+    assert.equal(await input.inputValue(), '勇气');
+    assert.equal(await page.evaluate(() => window.sent), 0);
+    // Emulate the panned, reduced visual viewport while the layout viewport
+    // remains full height. This does not exercise an actual mobile IME.
+    const fits = await page.evaluate(() => {
+      const viewport = window.visualViewport;
+      try {
+        Object.defineProperty(viewport, 'height', {value:160, configurable:true});
+        Object.defineProperty(viewport, 'offsetTop', {value:48, configurable:true});
+        viewport.dispatchEvent(new Event('resize'));
+        viewport.dispatchEvent(new Event('scroll'));
+        return ['#philo-chat-input', '.socrates-send', '.sage-line'].every(selector => {
+          const element = document.querySelector(selector);
+          const rect = element.getBoundingClientRect();
+          return rect.top >= 48 && rect.bottom <= 208 && rect.height > 0 &&
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === element;
+        });
+      } finally {
+        delete viewport.height;
+        delete viewport.offsetTop;
+        viewport.dispatchEvent(new Event('resize'));
+      }
+    });
+    assert(fits);
+    assert.equal(await input.inputValue(), '勇气');
+    assert.equal(await page.locator('.keyboard-open').count(), 0);
+    await page.waitForTimeout(120);
     async function send(drop) {
       await page.evaluate(mode => { window.drop = mode; }, drop);
       await input.fill(text);

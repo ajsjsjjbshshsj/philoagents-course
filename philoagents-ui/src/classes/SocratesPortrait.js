@@ -1,4 +1,5 @@
 import { portraitById } from '../three3d/philosophers.js';
+import { watchDialogueViewport } from './dialogueViewport.js';
 
 export const emotions = ['calm', 'questioning', 'laughing', 'serious', 'thinking', 'surprised'];
 let preferWebP = true;
@@ -106,6 +107,7 @@ export default class SocratesPortrait {
     this.inputRow.prepend(input);
     this.setInputVisible(false);
     this.root.hidden = false;
+    this.stopViewport ??= watchDialogueViewport(this.root);
     if (this.id !== id) {
       this.id = id;
       const art = this.root.querySelector('.socrates-art');
@@ -169,6 +171,8 @@ export default class SocratesPortrait {
   }
 
   close() {
+    this.stopViewport?.();
+    this.stopViewport = null;
     this.entry.querySelector('.socrates-choices')?.remove();
     this.setInputVisible(false);
     this.root.hidden = true;
@@ -179,6 +183,7 @@ export default class SocratesPortrait {
   }
 
   destroy() {
+    this.stopViewport?.();
     this.root.remove();
   }
 }

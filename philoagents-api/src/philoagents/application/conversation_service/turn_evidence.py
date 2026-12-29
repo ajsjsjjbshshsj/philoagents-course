@@ -20,6 +20,13 @@ class Evidence:
     lookup_ms: int = 0
     model_ms: int = 0
     model_calls: int = 0
+    attempts: list[dict] = field(default_factory=list)
+
+    def timing(self):
+        return {
+            "lookup_ms": self.lookup_ms, "model_ms": self.model_ms,
+            "model_calls": self.model_calls, "attempts": self.attempts,
+        }
 
     def add_reading(self, speaker, note):
         if speaker == self.speaker and READINGS.get(speaker) is note:
@@ -58,17 +65,31 @@ def collect(speaker):
 
 
 @contextmanager
-def measure(stage):
+def measure(stage, *, phase="initial"):
     # asyncio.to_thread copies the context into the retrieval worker.
     evidence = _current.get()
     start = perf_counter()
+    if evidence is not None and stage == "model":
+        attempt = {"phase": phase, "status": "interrupted"}
+        evidence.model_calls += 1
+        evidence.attempts.append(attempt)
     try:
         yield evidence
+        if evidence is not None and stage == "model":
+            attempt["status"] = "returned"
+    except TimeoutError:
+        if evidence is not None and stage == "model":
+            attempt["status"] = "timeout"
+        raise
+    except Exception:
+        if evidence is not None and stage == "model":
+            attempt["status"] = "error"
+        raise
     finally:
         if evidence is not None:
             elapsed = round((perf_counter() - start) * 1000)
             if stage == "lookup":
                 evidence.lookup_ms += elapsed
             elif stage == "model":
-                evidence.model_calls += 1
+                attempt["ms"] = elapsed
                 evidence.model_ms += elapsed

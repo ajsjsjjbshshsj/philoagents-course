@@ -196,6 +196,26 @@ body {
     .socrates-lines { min-height: 44px; }
 }
 
+/* Keep the editor in the visible area even when dvh still includes the keyboard. */
+.socrates.keyboard-open:not([hidden]) {
+    top: var(--visible-top); bottom: auto; height: var(--visible-height);
+    padding-block: 4px; box-sizing: border-box;
+    grid-template: minmax(0,1fr) / minmax(0,1fr);
+}
+.keyboard-open .socrates-frame {
+    grid-template: minmax(0,1fr) / minmax(0,1fr);
+    height: 100%; width: min(98%, 780px); box-sizing: border-box;
+}
+.keyboard-open .socrates-art, .keyboard-open .socrates-choices,
+.keyboard-compact .companion-title, .keyboard-compact .socrates-talk > h2 { display: none; }
+.keyboard-open .socrates-talk { min-width: 0; gap: 4px; padding: 4px 10px; overflow: hidden; }
+.keyboard-open .socrates-lines { min-height: 0; white-space: normal; }
+.keyboard-open .socrates-entry, .keyboard-open .socrates-talk > header { flex: none; }
+.keyboard-open .sage-line { font-size: 16px; line-height: 1.45; }
+.keyboard-open .companion-book[open] {
+    top: var(--visible-top); bottom: auto; max-height: var(--visible-height); margin-block: 0;
+}
+
 /* Player-owned notes in the 3D conversation. */
 .socrates .book-toggle[hidden], .companion-book [hidden] {display:none!important}
 .companion-book {

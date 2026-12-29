@@ -69,7 +69,10 @@ class Receipt:
                 **({"sources": doc["sources"]} if doc.get("sources") else {}),
             }
         if doc["state"] == "fallback":
-            return temporary_reply(self.speaker, doc["reason"])
+            return {
+                **temporary_reply(self.speaker, doc["reason"]),
+                **{key: doc[key] for key in ("timing", "sources") if key in doc},
+            }
         return {"kind": doc["state"], "response": ""}
 
     def finish(self, fields):
@@ -79,10 +82,13 @@ class Receipt:
             {"$set": fields, "$unset": {"deadline": ""}},
         ).matched_count == 1
 
-    def fail(self, reason):
+    def fail(self, reason, *, timing, sources=None):
+        details = {"timing": timing}
+        if sources:
+            details["sources"] = sources
         if self.finish({
-            "state": "fallback", "reason": reason,
+            "state": "fallback", "reason": reason, **details,
             "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
         }):
-            return temporary_reply(self.speaker, reason)
+            return {**temporary_reply(self.speaker, reason), **details}
         return self.resolve()

@@ -3,7 +3,7 @@ from langchain_openai import ChatOpenAI
 
 from philoagents.application.conversation_service.workflow.tools import get_tools
 from philoagents.config import settings
-from philoagents.infrastructure.trial_budget import model_options
+from philoagents.infrastructure.trial_budget import chat_parameters, model_options
 from philoagents.domain.prompts import (
     CONTEXT_SUMMARY_PROMPT,
     EXTEND_SUMMARY_PROMPT,
@@ -20,9 +20,8 @@ def get_chat_model(temperature: float = 0.7) -> ChatOpenAI:
         **model_options(),
         api_key=settings.QWEN_API_KEY,
         base_url=settings.QWEN_BASE_URL,
-        model=settings.QWEN_MODEL,
+        **chat_parameters(),
         temperature=temperature,
-        extra_body={"enable_thinking": False},
     )
 
 

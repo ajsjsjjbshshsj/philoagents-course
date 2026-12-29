@@ -16,6 +16,23 @@ def split_emotion(text: str) -> tuple[str, str]:
 DIALOGUE_START = "【对白】"
 
 
+def public_text(content) -> str:
+    """Read only OpenAI text deltas, never reasoning, tool, or metadata blocks."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "".join(
+        part if isinstance(part, str) else part["text"]
+        for part in content
+        if isinstance(part, str) or (
+            isinstance(part, dict)
+            and part.get("type") in {"text", "output_text"}
+            and isinstance(part.get("text"), str)
+        )
+    )
+
+
 def visible_reply(raw: str) -> tuple[str, str]:
     """Keep the same public content in the graph and on the wire."""
     _, marker, text = raw.rpartition(DIALOGUE_START)

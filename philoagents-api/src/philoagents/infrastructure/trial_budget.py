@@ -16,6 +16,26 @@ LIMIT = 100_000_000
 TZ = timezone(timedelta(hours=8))
 OUTPUT = 2048
 NOTICE = "今日试玩额度不足，请于北京时间零点后再来。"
+DASHSCOPE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+TOKENHUB = "https://tokenhub.tencentmaas.com/v1"
+FLASH = "glm-5.3-flash"
+# Units per token, assuming no free credits or cache discounts.
+# https://cloud.tencent.com/document/product/1823/130055
+PRICES = {
+    (DASHSCOPE, "qwen3.8-flash"): (8, 27),
+    (TOKENHUB, FLASH): (8, 28),
+}
+
+
+def chat_parameters():
+    base = settings.QWEN_BASE_URL.rstrip("/")
+    model = settings.QWEN_MODEL
+    if base == TOKENHUB and model == FLASH:
+        return dict(model=model, extra_body={"reasoning_effort": "low"})
+    if base == DASHSCOPE and model == "qwen3.8-flash":
+        # The legacy backend needs this switch to match its original price cap.
+        return dict(model=model, extra_body={"enable_thinking": False})
+    raise ValueError("Unsupported chat endpoint or model")
 
 
 def day():
@@ -48,25 +68,32 @@ def embedding_allowed(model):
 def remaining():
     with closing(sqlite3.connect(DB)) as conn:
         row = conn.execute("SELECT used FROM daily WHERE day=?", (day(),)).fetchone()
-        return not row or row[0] < LIMIT - OUTPUT * 27 - 4096 * 8
+        inp, out = PRICES[settings.QWEN_BASE_URL.rstrip("/"), settings.QWEN_MODEL]
+        return not row or row[0] < LIMIT - OUTPUT * out - 4096 * inp
 
 
 class Hold:
     def __init__(self, request):
         payload = json.loads(request.content)
+        base = settings.QWEN_BASE_URL.rstrip("/")
+        prices = PRICES.get((base, payload.get("model")))
         if (
-            request.url.scheme != "https"
-            or request.url.host != "dashscope.aliyuncs.com"
-            or payload.get("model") != "qwen3.8-flash"
+            not prices
+            or request.method != "POST"
+            or request.url != httpx.URL(base + "/chat/completions")
             or payload.get("n", 1) != 1
             or payload.get("enable_search")
-            or payload.get("enable_thinking") is not False
+            or (base == DASHSCOPE and payload.get("enable_thinking") is not False)
+            or (base == TOKENHUB and (
+                payload.get("reasoning_effort") != "low" or "enable_thinking" in payload
+            ))
             or payload.get("max_completion_tokens", payload.get("max_tokens")) != OUTPUT
         ):
             raise ValueError("Unpriced model request")
         # Text only. Allow extra room for chat templates and tool schemas.
         size = len(request.content) * 2 + 4096 + 64 * len(payload["messages"])
-        self.amount = size * 8 + OUTPUT * 27
+        self.input_price, self.output_price = prices
+        self.amount = size * self.input_price + OUTPUT * self.output_price
         self.date = day()
         self.stream = payload.get("stream", False)
         self.buf = bytearray()
@@ -95,7 +122,7 @@ class Hold:
                 inp, out = usage["prompt_tokens"], usage["completion_tokens"]
                 if type(inp) is not int or type(out) is not int or inp <= 0 or out < 0:
                     return
-                actual = inp * 8 + out * 27
+                actual = inp * self.input_price + out * self.output_price
                 if actual <= self.amount:
                     change(self.date, actual - self.amount)
                 else:
@@ -170,11 +197,7 @@ def check_storage():
     if settings.TRIAL_BUDGET_REQUIRED and not DB:
         raise RuntimeError("Production requires a persistent budget ledger")
     if DB:
-        if (
-            settings.QWEN_MODEL != "qwen3.8-flash"
-            or settings.QWEN_BASE_URL.rstrip("/")
-            != "https://dashscope.aliyuncs.com/compatible-mode/v1"
-        ):
+        if (settings.QWEN_BASE_URL.rstrip("/"), settings.QWEN_MODEL) not in PRICES:
             raise RuntimeError("No budget pricing for this model or region")
         if DB == ":memory:":
             raise RuntimeError("Budget must persist across requests")

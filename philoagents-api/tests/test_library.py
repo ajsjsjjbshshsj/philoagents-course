@@ -13,7 +13,8 @@ from philoagents.domain.cast import PORTRAITS
 
 def test_catalog_integrity_scope_and_attribution():
     summary = library.status()
-    assert summary["works"] >= 29 and summary["passages"] >= 6200
+    assert summary["works"] >= 35 and summary["passages"] >= 7100
+    assert summary["passages"] == summary["vectors"]
     assert english.status()["library"] == summary
     ids = set()
     seen = {}
@@ -29,6 +30,7 @@ def test_catalog_integrity_scope_and_attribution():
     assert seen["Meno"] == {"socrates", "plato"}
     assert seen["Philosophy of Right"] == {"hegel"}
     assert seen["Opticks"] == {"newton"}
+    assert set().union(*seen.values()) == set(PORTRAITS)
 
 
 def test_primary_text_sections_beyond_original_sampling():

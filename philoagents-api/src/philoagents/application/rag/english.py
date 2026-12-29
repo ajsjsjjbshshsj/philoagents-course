@@ -4,7 +4,6 @@ import hashlib
 import re
 from collections import Counter
 from functools import lru_cache
-from itertools import chain
 from pathlib import Path
 from threading import Lock
 
@@ -254,12 +253,9 @@ def search(speaker, query):
     if speaker not in _index or not query or _SMALL_TALK.fullmatch(query):
         return []
     rows, matrix = _index[speaker]
-    if settings.EMBEDDING_PROVIDER == "siliconflow":
-        vector = hosted.query(query[:512], MODEL, DIM)
-        if vector is None:
-            return []
-    else:
-        vector = encode([query[:512]])[0]
+    vector = _query_vector(query)
+    if vector is None:
+        return []
     scores = matrix @ vector
     if speaker == "turing" and re.search(
         r"(?:通用|万能|万用)(?:的)?(?:图灵)?(?:机|计算机)|universal (?:turing )?machine", query, re.I
@@ -322,17 +318,29 @@ def can_expand(speaker, query):
     return speaker in _index and not (speaker == "confucius" and next(_originals(query[:512]), None))
 
 
+def _query_vector(query):
+    if settings.EMBEDDING_PROVIDER == "siliconflow":
+        return hosted.query(query[:512], MODEL, DIM)
+    return encode([query[:512]])[0]
+
+
 @lru_cache(maxsize=4)
 def _lexicon(speaker):
-    return library.Lexicon(chain(_index[speaker][0], library.passages(speaker)))
+    return library.Lexicon.from_snapshot(speaker, *_index[speaker])
 
 
-def context(speaker: str, query: str, plan: str = "") -> str:
+def context(speaker: str, query: str, plan: str | None = None) -> str:
     with measure("lookup") as evidence:
         passages = []
-        hits = search(speaker, query)
-        if plan and can_expand(speaker, query):
-            hits = _lexicon(speaker).retrieve(plan, hits)
+        if plan is not None and can_expand(speaker, query):
+            # Encode the original question once. Generated keywords stay local.
+            vector = _query_vector(subject_query(query))
+            slots = 5 - len(evidence.sources) if evidence is not None else 5
+            hits = _lexicon(speaker).retrieve(
+                plan, [], query=vector, minimum=settings.ENGLISH_MIN_SCORE, limit=slots
+            )
+        else:
+            hits = search(speaker, query)
         for row, _ in hits:
             label = reference(row)
             if evidence is not None:

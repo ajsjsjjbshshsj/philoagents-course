@@ -19,11 +19,17 @@ LINES = {
 }
 
 
+class InsufficientEvidence(ValueError):
+    """The current source request has no sufficiently supported answer."""
+
+
 def temporary_reply(speaker, reason):
     pause, closing = LINES.get(speaker, ("容我想一想，稍后再谈。", "今天就谈到这里。"))
     notice = closing + "请在北京时间零点后再来。" if reason == "trial_budget" else pause
     if reason == "timeout":
         notice += "（本轮等待超时，未保存。）"
+    if reason == "insufficient_evidence":
+        notice = "手边的资料还不足以核实这一点。可以换个说法，或补充作品和章节。（本轮未保存。）"
     if reason == "unconfirmed_source" and speaker in READINGS:
         note = READINGS[speaker]
         notice = f"本轮回答未能核实，未保存。编者导读（{note.reference}）\n{note.summary}"
@@ -35,6 +41,8 @@ def failure_reason(error):
     while error is not None:
         if isinstance(error, TimeoutError):
             return "timeout"
+        if isinstance(error, InsufficientEvidence):
+            return "insufficient_evidence"
         if isinstance(error, UnsupportedAnswer):
             return "unconfirmed_source"
         body = getattr(error, "body", None)

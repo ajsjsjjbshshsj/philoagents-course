@@ -4,6 +4,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from philoagents.application.data.portrait_sources import digest
@@ -13,18 +14,60 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "src/philoagents/application/rag"
 
 
+def reflow(parts):
+    """Move word-boundary breaks to sentence ends, preserving edition and page."""
+    groups = []
+    for part in parts:
+        if (groups and groups[-1]["section"] == part["section"]
+                and groups[-1].get("page") == part.get("page")
+                and not re.search(r"""[.!?]['"’”)]*$""", groups[-1]["text"])):
+            groups[-1]["text"] += " " + part["text"]
+        else:
+            groups.append(part.copy())
+    for part in groups:
+        text = part["text"]
+        while len(text) > 1240:
+            ends = [m.end() for m in re.finditer(r"""[.!?]['"’”)]*(?=\s)""", text)
+                    if 450 <= m.end() <= 1240]
+            end = ends[-1] if ends else text.rfind(" ", 0, 1240)
+            if end < 1:
+                end = 1240
+            yield dict(part, text=text[:end])
+            text = text[end:].lstrip()
+        if text:
+            yield dict(part, text=text)
+
+
+def selections(parts):
+    """Keep a short complete illustrative sentence per selected PDF page."""
+    seen = set()
+    for part in parts:
+        page = part["page"]
+        if page in seen:
+            continue
+        sentences = re.split(r"(?<=[.!?])\s+", part["text"])[1:-1]
+        sentences = [s for s in sentences if 95 <= len(s) <= 255 and s[0].isupper()
+                     and sum(c.isalpha() for c in s) / len(s) > 0.72
+                     and not re.search(r"[|{}=<>]|\d{3}", s)]
+        if sentences:
+            seen.add(page)
+            yield dict(part, text=max(sentences, key=len))
+
+
 def prepare(cache, manifest):
     works = json.loads((ROOT / "data/primary_works.json").read_bytes())
     documents = []
     for entry in manifest:
         speaker, title = entry["speaker"], entry["title"]
         work, = [w for w in works[speaker] if w["title"] == title]
+        work = {**work, **{k: entry[k] for k in ("pages", "chapters") if k in entry}}
         url = work["url"]
         ext = "pdf" if url.endswith(".pdf") else "html"
         data = (cache / ext / (digest(url) + "." + ext)).read_bytes()
         material = data if ext == "pdf" else data.decode("utf-8")
         # Do not reuse the sparse vector sampler. Keep every eligible section.
-        parts = list(extract(work, material, cache))
+        parts = reflow(extract(work, material, cache))
+        parts = list(selections(parts) if entry.get("selections") else parts)
         if not parts:
             raise ValueError(f"Empty source: {title}")
         for part in parts:

@@ -1,6 +1,104 @@
 {
-  "sha256": "7fb910917519e3f763bee4b2083798919a83c4299f99c368aa34c1c1d4864ada",
+  "sha256": "1e9efc2e8855e3a439c070596807be92dc5511430318876c4ef6e98189f92f5f",
   "works": [
+    {
+      "speaker": "turing",
+      "title": "Computing Machinery and Intelligence",
+      "authors": "Alan Turing (selected sentences)",
+      "selections": true,
+      "source": "https://courses.csail.mit.edu/6.803/pdf/turing.pdf",
+      "sha256": "d6873b575041ea458b90aab20a2ef4d91c57954dd60956e57934f3e08931af55",
+      "count": 25
+    },
+    {
+      "speaker": "turing",
+      "title": "On Computable Numbers",
+      "authors": "Alan Turing (selected sentences)",
+      "pages": [
+        [
+          1,
+          10
+        ],
+        [
+          17,
+          24
+        ],
+        [
+          27,
+          31
+        ]
+      ],
+      "selections": true,
+      "source": "https://www.cs.virginia.edu/~robins/Turing_Paper_1936.pdf",
+      "sha256": "a126650c315e998ba96ea8248a60bde0afe60fec3e810acfc2b6c70d3b0e9f36",
+      "count": 20
+    },
+    {
+      "speaker": "von-neumann",
+      "title": "First Draft of a Report on the EDVAC",
+      "authors": "John von Neumann (selected sentences)",
+      "pages": [
+        [
+          15,
+          47
+        ]
+      ],
+      "selections": true,
+      "source": "https://ics.uci.edu/~jajones/INF102-S18/readings/01_vonneumann.pdf",
+      "sha256": "8bd14fa458b860919a661164201ca742b847515bc4c3bffd4a6fa5ac418d53ca",
+      "count": 31
+    },
+    {
+      "speaker": "von-neumann",
+      "title": "Probabilistic Logics and the Synthesis of Reliable Organisms from Unreliable Components",
+      "authors": "John von Neumann (selected sentences)",
+      "pages": [
+        [
+          17,
+          27
+        ],
+        [
+          42,
+          53
+        ]
+      ],
+      "selections": true,
+      "source": "https://www.mit.edu/~6.454/papers/pierce_1952.pdf",
+      "sha256": "3850a1ad089153ee31699511c086bbb583b275e5b7c667c3dcf91e9155713813",
+      "count": 20
+    },
+    {
+      "speaker": "keynes",
+      "title": "A Tract on Monetary Reform",
+      "authors": "John Maynard Keynes",
+      "chapters": [
+        "I",
+        "II",
+        "III",
+        "IV",
+        "V"
+      ],
+      "source": "https://www.gutenberg.org/files/65278/65278-h/65278-h.htm",
+      "sha256": "4bcaa9edb3deb8be6b51790d77c6d93238d58ece06b9a73b7abf0574ccfef647",
+      "count": 350
+    },
+    {
+      "speaker": "keynes",
+      "title": "The Economic Consequences of the Peace",
+      "authors": "John Maynard Keynes",
+      "chapters": [
+        "I",
+        "II",
+        "III",
+        "IV",
+        "V",
+        "VI",
+        "VII"
+      ],
+      "source": "https://www.gutenberg.org/files/15776/15776-h/15776-h.htm",
+      "sha256": "9404a4f1259bf985cfcdcf46a0f2f110dbd16f4d3579addb35260df1c84fe64a",
+      "count": 448
+    },
     {
       "speaker": "socrates",
       "title": "Meno",
@@ -11,7 +109,7 @@
       ],
       "source": "https://classics.mit.edu/Plato/meno.html",
       "sha256": "274f4c428230d73268e334233ae962bd05eafc6a01a798b707158c75e6f05277",
-      "count": 67
+      "count": 68
     },
     {
       "speaker": "socrates",
@@ -53,7 +151,7 @@
       "recorded": true,
       "source": "https://www.gutenberg.org/cache/epub/1171/pg1171-images.html",
       "sha256": "b3ed0ea3ccd3e27d9135048507a795992277837bd9d7044e2a0f0f35eb1104bd",
-      "count": 24
+      "count": 23
     },
     {
       "speaker": "plato",
@@ -142,7 +240,7 @@
       "recorded": true,
       "source": "https://www.gutenberg.org/cache/epub/3330/pg3330-images.html",
       "sha256": "3f5b8050e3f6db78d30f746492807d705f7b724c586264777fa3f3af3f87f7f6",
-      "count": 212
+      "count": 203
     },
     {
       "speaker": "newton",
@@ -190,7 +288,7 @@
       "authors": "Karl Marx",
       "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch01.htm",
       "sha256": "d9f611a16957ba681ad532670f84cd34164d3c325d8d995b9feb9d38edabb005",
-      "count": 140
+      "count": 137
     },
     {
       "speaker": "marx",
@@ -198,7 +296,7 @@
       "authors": "Karl Marx",
       "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch10.htm",
       "sha256": "6c19228029629b5b80be99b9becca842bc2bfb22abd39ccc6ecbc089d0b51e62",
-      "count": 161
+      "count": 144
     },
     {
       "speaker": "nietzsche",
@@ -206,7 +304,7 @@
       "authors": "Friedrich Nietzsche",
       "source": "https://www.gutenberg.org/cache/epub/1998/pg1998-images.html",
       "sha256": "089980e295ea86e415ff1ece22d5569d56aa257695e12e96c4cb14a0550225a4",
-      "count": 524
+      "count": 526
     },
     {
       "speaker": "nietzsche",
@@ -214,7 +312,7 @@
       "authors": "Friedrich Nietzsche",
       "source": "https://www.gutenberg.org/cache/epub/4363/pg4363-images.html",
       "sha256": "c718247347215d009c3f37a95c728d63d71c8075f93550918f3ed1b7bd309d34",
-      "count": 455
+      "count": 454
     },
     {
       "speaker": "nietzsche",
@@ -222,7 +320,7 @@
       "authors": "Friedrich Nietzsche",
       "source": "https://www.gutenberg.org/cache/epub/52319/pg52319-images.html",
       "sha256": "ee7abea9d6649f42e21c34196cc8fbb62eb4777179da3c0f9eb69bfd112e38f6",
-      "count": 367
+      "count": 374
     },
     {
       "speaker": "kant",
@@ -230,7 +328,7 @@
       "authors": "Immanuel Kant",
       "source": "https://www.gutenberg.org/cache/epub/5682/pg5682-images.html",
       "sha256": "edb7a6810d8ba806050b9927a4a2bd2d51d5b6b6e7d7a74ea953b19123439ae7",
-      "count": 213
+      "count": 212
     },
     {
       "speaker": "kant",
@@ -246,7 +344,14 @@
       "authors": "Immanuel Kant",
       "source": "https://www.gutenberg.org/cache/epub/4280/pg4280-images.html",
       "sha256": "968a1fb6a328e5cf5d42ffc06016c5baa7ce502b87c659beabcefe498d21f491",
-      "count": 1567
+      "count": 1562
     }
-  ]
+  ],
+  "vectors": {
+    "model": "BAAI/bge-m3",
+    "dimension": 1024,
+    "rows": 7121,
+    "textSHA256": "1e9efc2e8855e3a439c070596807be92dc5511430318876c4ef6e98189f92f5f",
+    "sha256": "1b85298a8cfa0e4978b78300af7091d6b6e475beaa452034efee8cefde27da23"
+  }
 }

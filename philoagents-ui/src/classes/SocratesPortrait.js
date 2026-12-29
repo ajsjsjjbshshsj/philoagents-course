@@ -157,10 +157,12 @@ export default class SocratesPortrait {
     this.entry.querySelector('.socrates-choices')?.remove();
     this.turn = null;
     this.syncInscribe();
+    const newTurn = this.player.textContent !== player || !sage;
     this.player.textContent = player;
     this.sage.textContent = sage;
     const lines = this.sage.parentElement;
-    lines.scrollTop = lines.scrollHeight;
+    // A long answer must not scroll the question off-screen or fight manual scrolling.
+    if (newTurn) lines.scrollTop = 0;
   }
 
   complete(message, result) {

@@ -13,7 +13,7 @@ from pymongo.errors import PyMongoError
 
 from philoagents.domain.temporary_reply import failure_reason, temporary_reply
 from .turn_receipts import Receipt, RequestConflict
-from . import analytics, companions, recovery
+from . import analytics, auth, companions, recovery
 from .trial_budget import check_storage, close_clients
 from .chat_history import ensure_indexes, get_turns, open_portrait, open_socrates, save_turn
 from .opik_utils import configure, tracing_enabled
@@ -66,6 +66,7 @@ async def lifespan(app: FastAPI):
     await asyncio.to_thread(check_storage)
     await asyncio.to_thread(ensure_indexes)
     await asyncio.to_thread(recovery.ensure_indexes)
+    await asyncio.to_thread(auth.ensure_indexes)
     app.state.analytics_ready = False
     if settings.ANALYTICS_ENABLED:
         try:
@@ -90,13 +91,15 @@ if _origins:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_origins,
-        # Bearer tokens travel in a header, not a cookie, so credentialed CORS is not
-        # needed - and "*" plus credentials is a pair browsers reject outright.
-        allow_credentials=False,
+        # Account cookies need credentialed CORS. "*" plus credentials is rejected by
+        # browsers, so credentials stay off when the origin list is a wildcard.
+        allow_credentials=_origins != ["*"],
         allow_methods=["*"],
         # "*" is not treated as a wildcard by browsers once a request carries Authorization.
         allow_headers=["Content-Type", "Authorization"],
     )
+
+app.include_router(auth.router)
 
 
 @app.get("/health")

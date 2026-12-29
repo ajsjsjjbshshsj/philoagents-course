@@ -17,10 +17,11 @@ process.stdout.write(`${line}\n${msg}\n${line}\n`);
 
 module.exports = {
     mode: "production",
-    // 双入口：main = Phaser 2D 版（index.html），three3d = Three.js 3D 版（3d.html）
+    // 三入口：main = Phaser 2D 版，three3d = 3D 柱廊，login = 账号页
     entry: {
         main: "./src/main.js",
-        three3d: "./src/three3d/main3d.js"
+        three3d: "./src/three3d/main3d.js",
+        login: "./src/login.js"
     },
     output: {
         path: path.resolve(process.cwd(), 'dist'),
@@ -84,6 +85,11 @@ module.exports = {
             template: "./index3d.html",
             filename: "3d.html",
             chunks: ["three3d"]
+        }),
+        new HtmlWebpackPlugin({
+            template: "./login.html",
+            filename: "login.html",
+            chunks: ["login"]
         }),
         new CopyPlugin({
             patterns: [

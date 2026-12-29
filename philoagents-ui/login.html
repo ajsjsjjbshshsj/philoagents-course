@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>登录 / 账号 · 哲学小镇</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; background: #141a2c; color: #f5edd8;
+            font-family: "Songti SC", SimSun, "Microsoft YaHei", "PingFang SC", serif; }
+        body { display: flex; justify-content: center; padding: 28px 16px 48px; }
+        main { width: min(520px, 100%); background: rgba(37,28,20,.92); border: 1.5px solid #dfbc7e;
+            border-radius: 4px; padding: 28px 24px 24px; box-shadow: 0 24px 90px #0008; }
+        h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: 4px; font-weight: normal; }
+        h1 span { color: #dfbc7e; }
+        h2 { margin: 0 0 12px; font-size: 20px; font-weight: normal; letter-spacing: .08em; color: #dfbc7e; }
+        p, label, .hint, .status { color: #d8cdb2; line-height: 1.6; font-size: 14px; }
+        .lead { margin: 0 0 18px; }
+        .tabs, .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+        button, .linkish { font-family: inherit; cursor: pointer; }
+        .tab, .actions button, .code-btn { border: 1px solid rgba(201,162,39,.7); background: rgba(37,28,20,.82);
+            color: #f5edd8; border-radius: 4px; padding: 8px 12px; }
+        .tab.active, .actions button.primary, button.primary { background: #dfbc7e; color: #24180d;
+            font-weight: 700; border-color: #dfbc7e; }
+        label { display: block; margin: 10px 0; }
+        input { width: 100%; margin-top: 6px; padding: 9px 10px; border-radius: 4px;
+            border: 1px solid #a98c5f; background: #302318; color: #f5edd8; font: inherit; }
+        .row { display: flex; gap: 8px; align-items: flex-end; margin: 10px 0; }
+        .row label { flex: 1; margin: 0; }
+        .code-btn { white-space: nowrap; min-width: 118px; height: 40px; }
+        .code-btn:disabled, .primary:disabled, .actions button:disabled { opacity: .55; cursor: not-allowed; }
+        .status { position: sticky; top: 0; z-index: 2; min-height: 0; margin: 0;
+            padding: 0; color: #efd6a5; background: rgba(37,28,20,.96); }
+        .status:empty { display: none; }
+        .status:not(:empty) { min-height: 1.6em; margin: 0 0 8px; padding: 6px 0;
+            border-bottom: 1px solid rgba(201,162,39,.35); }
+        .status.error { color: #f0b4a0; }
+        .back { display: inline-block; margin-top: 16px; color: #dfbc7e; }
+        .account-meta { background: #302318; border: 1px solid #a98c5f; padding: 10px 12px; margin-bottom: 12px; }
+        [hidden] { display: none !important; }
+        @media (max-width: 520px) {
+            h1 { font-size: 24px; letter-spacing: 2px; }
+            .row { flex-direction: column; align-items: stretch; }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>哲学小镇 <span>· 账号</span></h1>
+        <p class="lead">登录完全可选。不登录也可以继续漫游柱廊；登录后会接续账号绑定的对话与札记。</p>
+        <p class="status" id="status" role="status"></p>
+
+        <section id="guest-panel">
+            <div class="tabs">
+                <button type="button" class="tab active" data-view="login">登录</button>
+                <button type="button" class="tab" data-view="register">注册</button>
+                <button type="button" class="tab" data-view="reset">找回密码</button>
+            </div>
+
+            <form id="login-form">
+                <h2>登录</h2>
+                <label>邮箱或手机号<input name="contact" autocomplete="username" /></label>
+                <label>密码<input name="password" type="password" autocomplete="current-password" /></label>
+                <div class="actions"><button class="primary" type="submit">登录</button></div>
+            </form>
+
+            <form id="register-form" hidden>
+                <h2>注册</h2>
+                <label>邮箱或手机号<input name="contact" autocomplete="username" /></label>
+                <label>昵称（可选）<input name="display_name" maxlength="40" /></label>
+                <div class="row">
+                    <label>验证码<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></label>
+                    <button type="button" class="code-btn" data-purpose="register">发送验证码</button>
+                </div>
+                <label>密码<input name="password" type="password" autocomplete="new-password" /></label>
+                <label>确认密码<input name="confirm" type="password" autocomplete="new-password" /></label>
+                <p class="hint">密码 10 到 128 位，空格会按原样保留。</p>
+                <div class="actions"><button class="primary" type="submit">注册并登录</button></div>
+            </form>
+
+            <form id="reset-form" hidden>
+                <h2>找回密码</h2>
+                <label>已绑定的邮箱或手机号<input name="contact" autocomplete="username" /></label>
+                <div class="row">
+                    <label>验证码<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></label>
+                    <button type="button" class="code-btn" data-purpose="reset">发送验证码</button>
+                </div>
+                <label>新密码<input name="password" type="password" autocomplete="new-password" /></label>
+                <label>确认新密码<input name="confirm" type="password" autocomplete="new-password" /></label>
+                <div class="actions"><button class="primary" type="submit">重置密码</button></div>
+            </form>
+        </section>
+
+        <section id="account-panel" hidden>
+            <h2>账号设置</h2>
+            <div class="account-meta" id="account-meta">正在读取账号…</div>
+            <form id="change-form">
+                <h2>修改密码</h2>
+                <label>当前密码<input name="current_password" type="password" autocomplete="current-password" /></label>
+                <label>新密码<input name="new_password" type="password" autocomplete="new-password" /></label>
+                <label>确认新密码<input name="confirm_password" type="password" autocomplete="new-password" /></label>
+                <div class="actions"><button class="primary" type="submit">保存新密码</button></div>
+            </form>
+            <form id="bind-email-form">
+                <h2>绑定 / 更换邮箱</h2>
+                <label>新邮箱<input name="contact" autocomplete="email" /></label>
+                <div class="row">
+                    <label>验证码<input name="code" inputmode="numeric" maxlength="6" /></label>
+                    <button type="button" class="code-btn" data-purpose="bind_email">发送验证码</button>
+                </div>
+                <label>当前密码<input name="password" type="password" autocomplete="current-password" /></label>
+                <div class="actions"><button class="primary" type="submit">确认绑定邮箱</button></div>
+            </form>
+            <form id="bind-phone-form">
+                <h2>绑定 / 更换手机号</h2>
+                <label>新手机号<input name="contact" autocomplete="tel" /></label>
+                <div class="row">
+                    <label>验证码<input name="code" inputmode="numeric" maxlength="6" /></label>
+                    <button type="button" class="code-btn" data-purpose="bind_phone">发送验证码</button>
+                </div>
+                <label>当前密码<input name="password" type="password" autocomplete="current-password" /></label>
+                <div class="actions"><button class="primary" type="submit">确认绑定手机号</button></div>
+            </form>
+            <div class="actions">
+                <button type="button" id="logout-btn">退出登录</button>
+            </div>
+        </section>
+
+        <a class="back" id="back-link" href="./3d.html">返回柱廊</a>
+    </main>
+</body>
+</html>

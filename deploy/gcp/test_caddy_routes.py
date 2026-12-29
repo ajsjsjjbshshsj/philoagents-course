@@ -8,6 +8,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 UI = ROOT / "philoagents-ui" / "src"
 API = ROOT / "philoagents-api" / "src" / "philoagents" / "infrastructure" / "api.py"
+AUTH = ROOT / "philoagents-api" / "src" / "philoagents" / "infrastructure" / "auth.py"
 
 # Concrete paths the 3D/2D clients call. Wildcards in Caddy must cover these.
 FRONTEND_PATHS = (
@@ -26,6 +27,14 @@ FRONTEND_PATHS = (
     "/recovery/issue",
     "/recovery/restore",
     "/recovery/revoke",
+    "/auth/me",
+    "/auth/verification-codes",
+    "/auth/register",
+    "/auth/login",
+    "/auth/logout",
+    "/auth/change-password",
+    "/auth/reset-password",
+    "/auth/bind-contact",
 )
 
 
@@ -44,13 +53,16 @@ def path_covered(path: str, patterns: list[str]) -> bool:
     return False
 
 
-def fastapi_routes(text: str) -> list[str]:
+def fastapi_routes(text: str, prefix: str = "") -> list[str]:
     routes = []
     for _method, raw in re.findall(
-        r'@app\.(get|post|websocket)\("([^"]+)"',
+        r'@(?:app|router)\.(get|post|websocket)\("([^"]+)"',
         text,
     ):
-        routes.append(re.sub(r"\{[^}]+\}", "sample", raw))
+        path = raw if raw.startswith("/") else f"/{raw}"
+        if prefix and not path.startswith(prefix):
+            path = prefix.rstrip("/") + path
+        routes.append(re.sub(r"\{[^}]+\}", "sample", path))
     return routes
 
 
@@ -60,7 +72,7 @@ def frontend_literals() -> set[str]:
         if file.name.endswith(".test.js"):
             continue
         text = file.read_text()
-        found.update(re.findall(r"""['"`](/(?:health|events|companions|session|socrates|portraits|chat|ws/chat|chat-history|reset-memory|recovery)[^'"`]*)['"`]""", text))
+        found.update(re.findall(r"""['"`](/(?:health|events|companions|session|socrates|portraits|chat|ws/chat|chat-history|reset-memory|recovery|auth)[^'"`]*)['"`]""", text))
         for needle, concrete in (
             ("/companions/", "/companions/plato"),
             ("/chat-history/", "/chat-history/socrates"),
@@ -74,6 +86,14 @@ def frontend_literals() -> set[str]:
             ("/recovery/issue", "/recovery/issue"),
             ("/recovery/restore", "/recovery/restore"),
             ("/recovery/revoke", "/recovery/revoke"),
+            ("/auth/me", "/auth/me"),
+            ("/auth/verification-codes", "/auth/verification-codes"),
+            ("/auth/register", "/auth/register"),
+            ("/auth/login", "/auth/login"),
+            ("/auth/logout", "/auth/logout"),
+            ("/auth/change-password", "/auth/change-password"),
+            ("/auth/reset-password", "/auth/reset-password"),
+            ("/auth/bind-contact", "/auth/bind-contact"),
         ):
             if needle in text:
                 found.add(concrete)
@@ -96,6 +116,20 @@ class CaddyApiRoutes(TestCase):
         ):
             self.assertTrue(path_covered(path, self.patterns), path)
 
+    def test_auth_prefix_is_proxied(self):
+        self.assertIn("/auth/*", self.patterns)
+        for path in (
+            "/auth/me",
+            "/auth/verification-codes",
+            "/auth/register",
+            "/auth/login",
+            "/auth/logout",
+            "/auth/change-password",
+            "/auth/reset-password",
+            "/auth/bind-contact",
+        ):
+            self.assertTrue(path_covered(path, self.patterns), path)
+
     def test_frontend_api_routes_are_proxied(self):
         missing = [path for path in FRONTEND_PATHS if not path_covered(path, self.patterns)]
         self.assertEqual(missing, [])
@@ -110,7 +144,7 @@ class CaddyApiRoutes(TestCase):
     def test_fastapi_game_routes_are_proxied(self):
         missing = [
             path
-            for path in fastapi_routes(API.read_text())
+            for path in fastapi_routes(API.read_text()) + fastapi_routes(AUTH.read_text(), "/auth")
             if not path_covered(path, self.patterns)
         ]
         self.assertEqual(missing, [])

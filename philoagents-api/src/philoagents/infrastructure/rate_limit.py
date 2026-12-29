@@ -27,19 +27,20 @@ def _prune(now: float, window: int) -> None:
         _recent.popitem(last=False)
 
 
-def allow(key: str, limit: int | None = None) -> tuple[bool, int]:
+def allow(key: str, limit: int | None = None, window: int | None = None) -> tuple[bool, int]:
     """Consume a slot for `key`.
 
     Args:
         key: identity the budget is charged to. Callers must pass something the client
             cannot mint at will, or the limit only punishes honest players.
         limit: overrides the chat budget, for endpoints with their own ceiling.
+        window: overrides the default window in seconds, for hourly auth budgets.
 
     Returns:
         (allowed, retry_after_seconds). retry_after is 0 when the request is allowed.
     """
     now = time.monotonic()
-    window = settings.RATE_LIMIT_WINDOW_SECONDS
+    window = settings.RATE_LIMIT_WINDOW_SECONDS if window is None else window
     budget = settings.RATE_LIMIT_MAX_MESSAGES if limit is None else limit
 
     with _lock:

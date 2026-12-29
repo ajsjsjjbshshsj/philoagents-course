@@ -14,7 +14,8 @@ export function httpBaseUrl() {
         return `https://${currentHostname.replace('8080', '8000')}`;
     }
 
-    return 'http://localhost:8000';
+    const host = window.location.hostname || 'localhost';
+    return `http://${host}:8000`;
 }
 
 export function wsBaseUrl() {
@@ -30,5 +31,6 @@ export function wsBaseUrl() {
         return `wss://${currentHostname.replace('8080', '8000')}`;
     }
 
-    return 'ws://localhost:8000';
+    const host = window.location.hostname || 'localhost';
+    return `ws://${host}:8000`;
 }

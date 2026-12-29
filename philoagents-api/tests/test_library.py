@@ -34,7 +34,7 @@ def test_catalog_integrity_scope_and_attribution():
 
 
 def test_primary_text_sections_beyond_original_sampling():
-    pages = {p["page"] for p in library.passages("hegel")}
+    pages = {p["page"] for p in library.passages("hegel") if "page" in p}
     assert {10, 20, 21, 154, 194, 272} <= pages
     assert max(pages) == 272
     assert len({p["title"] for p in library.passages("newton")}) >= 2

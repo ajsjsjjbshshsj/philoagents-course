@@ -6,3 +6,4 @@ data/
 .ruff_cache/
 img/
 .knowledge-cache/
+src/philoagents/application/rag/chapters.json.gz

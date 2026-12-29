@@ -9,8 +9,11 @@ import unicodedata
 from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
+
+from philoagents.application.rag import reranker
 
 _CATALOG = Path(__file__).with_suffix(".json")
 _STOP = set("""
@@ -22,10 +25,17 @@ than other upon very more much will been being may any its his him out but man m
 """.split())
 
 
-@lru_cache(maxsize=1)
-def _load():
-    manifest = json.loads(_CATALOG.read_bytes())
-    raw = gzip.decompress(_CATALOG.with_suffix(".json.gz").read_bytes())
+def _catalogs():
+    yield _CATALOG
+    extra = _CATALOG.with_name("chapters.json")
+    if extra.with_suffix(".json.gz").is_file():
+        yield extra
+
+
+@lru_cache(maxsize=2)
+def _load(catalog=_CATALOG):
+    manifest = json.loads(catalog.read_bytes())
+    raw = gzip.decompress(catalog.with_suffix(".json.gz").read_bytes())
     if hashlib.sha256(raw).hexdigest() != manifest["sha256"]:
         raise ValueError("Unexpected primary text bundle")
     books = json.loads(raw)
@@ -36,17 +46,24 @@ def _load():
 
 
 def status():
-    manifest, books = _load()
-    matrix = vectors()
+    core, *extra = map(_summary, _catalogs())
+    if extra:
+        core["chapters"] = extra[0]
+    return core
+
+
+def _summary(catalog):
+    manifest, books = _load(catalog)
+    matrix = vectors(catalog)
     return dict(works=len(books), passages=sum(map(len, books)), sha256=manifest["sha256"],
                 vectors=len(matrix), vectorSHA256=manifest["vectors"]["sha256"])
 
 
-@lru_cache(maxsize=1)
-def vectors():
-    manifest, books = _load()
+@lru_cache(maxsize=2)
+def vectors(catalog=_CATALOG):
+    manifest, books = _load(catalog)
     meta = manifest["vectors"]
-    data = _CATALOG.with_suffix(".i8").read_bytes()
+    data = catalog.with_suffix(".i8").read_bytes()
     if (meta["model"] != "BAAI/bge-m3" or meta["dimension"] != 1024
             or meta["rows"] != sum(map(len, books)) or meta["textSHA256"] != manifest["sha256"]
             or hashlib.sha256(data).hexdigest() != meta["sha256"]):
@@ -61,7 +78,12 @@ def vectors():
 
 
 def passages(speaker):
-    manifest, books = _load()
+    for catalog in _catalogs():
+        yield from _passages(catalog, speaker)
+
+
+def _passages(catalog, speaker):
+    manifest, books = _load(catalog)
     offset = 0
     for work, parts in zip(manifest["works"], books, strict=True):
         start = offset
@@ -72,8 +94,8 @@ def passages(speaker):
             identity = [speaker, work["source"], part["section"], part.get("page"), part["text"]]
             key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:24]
             yield dict(**part, philosopher_id=speaker, language="en", _id=key,
-                       _offset=start + i, _position=None if work.get("selections") else i,
-                       title=work["title"], source=work["source"], authors=work["authors"],
+                       _edition=catalog.stem, _offset=start + i, _position=None if work.get("selections") else i,
+                       title=work["title"], source=work["source"], authors=work.get("authors"),
                        recorded=work.get("recorded", False) and speaker == work["speaker"])
 
 
@@ -134,22 +156,24 @@ class Lexicon:
                 self.rows.append(row)
             # Published IDs survive an exact overlap with the supplement.
             if row.get("_position") is not None and self.rows[i].get("source") == row["source"]:
-                self.positions[(row["source"], row["_position"])] = i
+                self.positions[(row.get("_edition"), row["source"], row["_position"])] = i
         self.average = sum(self.lengths) / max(len(self.rows), 1) or 1
         self.near = defaultdict(list)
-        for (source, pos), i in self.positions.items():
+        for (edition, source, pos), i in self.positions.items():
             for delta in (-1, 1):
-                j = self.positions.get((source, pos + delta))
+                j = self.positions.get((edition, source, pos + delta))
                 if j is not None and i != j and self.rows[i]["section"] == self.rows[j]["section"]:
-                    self.near[i].append(j)
+                    a, b = self.rows[i].get("page"), self.rows[j].get("page")
+                    if not (a and b and abs(a - b) > 1) and j not in self.near[i]:
+                        self.near[i].append(j)
 
     @classmethod
     def from_snapshot(cls, speaker, rows, matrix):
         offsets = {r["_id"]: i for i, r in enumerate(rows)}
         index = cls([*rows, *passages(speaker)], classical=speaker == "confucius")
-        bank = vectors()
+        bank = {catalog.stem: vectors(catalog) for catalog in _catalogs()}
         index.matrix = np.stack([
-            bank[r["_offset"]] if "_offset" in r else matrix[offsets[r["_id"]]]
+            bank[r["_edition"]][r["_offset"]] if "_offset" in r else matrix[offsets[r["_id"]]]
             for r in index.rows
         ])
         return index
@@ -168,7 +192,8 @@ class Lexicon:
                 matched[i].add(word)
         return scores, matched
 
-    def retrieve(self, plan, dense, *, query=None, minimum=0.45, limit=5):
+    def retrieve(self, plan, dense, *, query=None, minimum=0.45, limit=5,
+                 question=None, diagnostics=None):
         """Rerank the union by multilingual cosine, subject, focus and local context."""
         fields = plan[:512].split("|", 2)
         title, subject, focus = (fields + ["", ""])[:3]
@@ -183,7 +208,7 @@ class Lexicon:
             cosine = {i: float(score) for i, score in enumerate(similarity)}
         candidates = set(sorted(terms, key=terms.get, reverse=True)[:60])
         candidates.update(sorted(cosine, key=cosine.get, reverse=True)[:40])
-        valid = {}
+        valid, bonus = {}, {}
         best_term = max(terms.values(), default=1)
         best_intent = max(intent.values(), default=1)
         for i in candidates:
@@ -206,13 +231,15 @@ class Lexicon:
             if not cosine:
                 score = sparse + 0.5 * aim
             if title_terms and len(title_terms & self.titles[i]) >= 0.6 * len(title_terms):
-                score += 0.32
+                bonus[i] = 0.16
             if self.rows[i].get("source", "").startswith("https://plato.stanford.edu"):
                 score -= 0.04
             valid[i] = score
         if not valid:
             return dense
-        ranked = sorted(valid, key=lambda i: (-valid[i], i))
+        ranked = sorted(valid, key=lambda i: (-valid[i] - bonus.get(i, 0), i))
+        if question:
+            return self._checked(question, ranked, valid, bonus, limit, diagnostics)
         first = ranked[0]
         if cosine and valid[first] < 0.10:
             return []
@@ -232,3 +259,35 @@ class Lexicon:
         for row, score in dense:
             selected.setdefault(_key(row), (row, score))
         return list(selected.values())[:limit]
+
+    def _checked(self, question, ranked, valid, bonus, limit, diagnostics):
+        # A title can nominate a candidate but cannot make it pass the body gate.
+        pool = list(dict.fromkeys([*ranked[:5], *sorted(valid, key=valid.get, reverse=True)[:4]]))
+        for i in ranked[:2]:
+            pool.extend(j for j in self.near.get(i, ()) if j not in pool)
+        pool = pool[:10]
+        subject = re.sub("《[^》]+》", "", question).strip(" ，。？")
+        started = perf_counter()
+        scores = reranker.logits(subject or question, [self.rows[i]["text"] for i in pool])
+        if scores is None:
+            # Development without weights still requires independent body support.
+            return [(self.rows[i], valid[i]) for i in ranked if valid[i] >= 0.10][:limit]
+        accepted = {}
+        for i, logit in zip(pool, scores, strict=True):
+            # Calibrated on prior turns vs unrelated bodies. A marginal match
+            # needs corroboration by the original sparse/dense retrieval.
+            base = valid.get(i, 0.0)
+            if logit < -5.2 or (logit < -4.5 and base < 0.35):
+                continue
+            if i not in valid and logit < -2.5:
+                continue
+            accepted[i] = 0.65 * base + 0.16 * logit + bonus.get(i, 0)
+        order = sorted(accepted, key=accepted.get, reverse=True)
+        if order:
+            best = accepted[order[0]]
+            order = [i for i in order if accepted[i] >= best - 1.05][:min(limit, 3)]
+        if diagnostics is not None:
+            diagnostics.update(evaluated=len(scores), selected=len(order), floor=-5.2,
+                               best_logit=round(max(scores), 3),
+                               ms=round(1000 * (perf_counter() - started)))
+        return [(self.rows[i], accepted[i]) for i in order]

@@ -76,10 +76,15 @@ body {
 }
 .socrates header .inscribe-toggle[hidden] { display: none; }
 .socrates-lines {
-    flex: 1; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+    flex: 1; overflow: auto; white-space: normal; overflow-wrap: anywhere;
+    overflow-anchor: none; overscroll-behavior: contain;
     -webkit-user-select: text; user-select: text;
 }
-.history-open .socrates-lines, .history-open .socrates-choices { display: none; }
+.socrates .socrates-more {
+    align-self: flex-end; margin: -14px 0 -8px; padding: 4px 8px;
+    color: #edcd93; font: 14px/1.4 system-ui, sans-serif;
+}
+.history-open .socrates-more, .history-open .socrates-lines, .history-open .socrates-choices { display: none; }
 .history-panel {
     flex: 1; min-height: 0; overflow: auto;
     display: flex; flex-direction: column; gap: 10px; padding: 14px;

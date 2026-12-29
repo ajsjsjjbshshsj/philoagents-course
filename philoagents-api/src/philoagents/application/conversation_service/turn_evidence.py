@@ -25,11 +25,13 @@ class Evidence:
     model_ms: int = 0
     model_calls: int = 0
     attempts: list[dict] = field(default_factory=list)
+    rerank: dict = field(default_factory=dict)
 
     def timing(self):
         return {
             "lookup_ms": self.lookup_ms, "model_ms": self.model_ms,
             "model_calls": self.model_calls, "attempts": self.attempts,
+            **({"rerank": self.rerank} if self.rerank else {}),
         }
 
     def add_reading(self, speaker, note):

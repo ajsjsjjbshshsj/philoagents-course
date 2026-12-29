@@ -1,4 +1,16 @@
 FROM ghcr.io/astral-sh/uv:0.11.2 AS uv
+FROM python:3.11-slim AS weights
+WORKDIR /build
+COPY src/philoagents/application/rag/reranker.py tools/fetch_ranker.py ./
+RUN python fetch_ranker.py /opt/reranker
+
+FROM python:3.11-slim AS chapters
+WORKDIR /build
+RUN pip install --no-cache-dir pypdf==6.21.4
+COPY tools/build_chapters.py tools/
+COPY src/philoagents/application/rag/chapters.json src/philoagents/application/rag/
+RUN python tools/build_chapters.py --cache /tmp/originals
+
 FROM python:3.11-slim AS deps
 COPY --from=uv /uv /bin/uv
 WORKDIR /build
@@ -10,9 +22,13 @@ RUN uv export --frozen --no-dev --no-emit-project --prune langchain-huggingface 
 FROM python:3.11-slim
 ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 \
+    PHILO_RERANK_DIR=/opt/reranker TOKENIZERS_PARALLELISM=false \
     TRIAL_BUDGET_REQUIRED=true OPIK_TRACK_DISABLE=true OPIK_DISABLED=true EMBEDDING_PROVIDER=siliconflow
 WORKDIR /app
 COPY --from=deps /opt/venv /opt/venv
+COPY --from=weights /opt/reranker /opt/reranker
 COPY src/philoagents/ philoagents/
+COPY --from=chapters /build/src/philoagents/application/rag/chapters.json.gz philoagents/application/rag/
 USER 10001:10001
+RUN python -c "from philoagents.application.rag import library, reranker; assert library.status()['chapters']['passages'] and len(reranker.logits('查找颜色', ['colour'])) == 1"
 CMD ["uvicorn","philoagents.infrastructure.api:app","--host","0.0.0.0","--port","8000","--workers","1","--proxy-headers","--forwarded-allow-ips=*","--ws-max-size","65536"]

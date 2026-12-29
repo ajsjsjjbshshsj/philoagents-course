@@ -317,3 +317,4 @@ pyrightconfig.json
 
 # Local research snapshots and unreviewed drafts
 /philoagents-api/.knowledge-cache/
+/philoagents-api/src/philoagents/application/rag/chapters.json.gz

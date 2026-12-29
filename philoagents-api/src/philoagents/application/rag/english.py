@@ -11,7 +11,7 @@ import numpy as np
 from loguru import logger
 
 from philoagents.application.conversation_service.turn_evidence import measure
-from philoagents.application.rag import library
+from philoagents.application.rag import library, reranker
 from philoagents.application.rag.siliconflow import hosted
 from philoagents.config import settings
 from philoagents.domain.cast import PORTRAITS
@@ -82,6 +82,12 @@ def read_index(db):
         if not rows or len(rows) != len(ids):
             logger.warning("Incomplete English index for {}", speaker)
             continue
+        # Mongo does not promise $in order. The publication manifest does.
+        positions = {key: i for i, key in enumerate(ids)}
+        rows.sort(key=lambda row: positions[row["_id"]])
+        for i, row in enumerate(rows):
+            # Selected excerpts can skip arbitrarily far within a work.
+            row.update(_edition="snapshot", _position=None if "primary" in row else i)
         matrix = np.asarray([row.pop("embedding") for row in rows], dtype=np.float32)
         if np.isfinite(matrix).all():
             result[speaker] = rows, matrix
@@ -294,6 +300,7 @@ def status():
         "provider": settings.EMBEDDING_PROVIDER,
         "speakers": len(_index),
         "library": library.status(),
+        "reranker": reranker.status(),
         "retrieval": "ready" if ready else "degraded",
     }
 
@@ -337,7 +344,8 @@ def context(speaker: str, query: str, plan: str | None = None) -> str:
             vector = _query_vector(subject_query(query))
             slots = 5 - len(evidence.sources) if evidence is not None else 5
             hits = _lexicon(speaker).retrieve(
-                plan, [], query=vector, minimum=settings.ENGLISH_MIN_SCORE, limit=slots
+                plan, [], query=vector, minimum=settings.ENGLISH_MIN_SCORE, limit=slots,
+                question=subject_query(query), diagnostics=evidence.rerank if evidence else None,
             )
         else:
             hits = search(speaker, query)

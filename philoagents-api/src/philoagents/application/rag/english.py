@@ -14,6 +14,7 @@ from philoagents.application.conversation_service.turn_evidence import measure
 from philoagents.application.rag import library, reranker
 from philoagents.application.rag.siliconflow import hosted
 from philoagents.config import settings
+from philoagents.domain.citation import work_name
 from philoagents.domain.cast import PORTRAITS
 from philoagents.domain.dialogue_style import asks_for_source
 from philoagents.infrastructure.mongo.database import get_database
@@ -262,6 +263,10 @@ def search(speaker, query):
     vector = _query_vector(query)
     if vector is None:
         return []
+    if speaker == "von-neumann" and "chapters" in library.status():
+        # The older snapshot's scan is superseded by a typeset edition.
+        return _lexicon(speaker).retrieve("", [], query=vector, question=query,
+                                          minimum=settings.ENGLISH_MIN_SCORE, limit=2)
     scores = matrix @ vector
     if speaker == "turing" and re.search(
         r"(?:通用|万能|万用)(?:的)?(?:图灵)?(?:机|计算机)|universal (?:turing )?machine", query, re.I
@@ -337,7 +342,7 @@ def _lexicon(speaker):
 
 
 def prefetch(speaker, query):
-    """Overlap one question embedding with planning. Never embed the generated plan."""
+    """Reuse the question embedding on both the direct and expanded paths."""
     if speaker not in _index:
         return {}
     with measure("lookup"):
@@ -347,9 +352,35 @@ def prefetch(speaker, query):
 _MISSING = object()
 
 
+def direct_context(speaker, query, vector):
+    """Only publish a direct lookup after it passes the confidence gate."""
+    if vector is None or ("《" in query and not work_name(query)):
+        return ""
+    with measure("lookup") as evidence:
+        diagnostics = {}
+        hits = _lexicon(speaker).retrieve(
+            "", [], query=vector, question=subject_query(query), minimum=settings.ENGLISH_MIN_SCORE,
+            limit=5 - len(evidence.sources) if evidence else 5, diagnostics=diagnostics,
+        )
+        if not hits or diagnostics.get("best_logit", -100) < -2.2:
+            return ""
+        if evidence is not None:
+            evidence.rerank.update(diagnostics, direct=True)
+        return _render(hits, evidence)
+
+
+def _render(hits, evidence):
+    passages = []
+    for row, _ in hits:
+        label = reference(row)
+        if evidence is not None:
+            evidence.add(row, label)
+        passages.append(f"{label}\n" + " ".join(row["text"].split()))
+    return "\n\n".join(passages)
+
+
 def context(speaker: str, query: str, plan: str | None = None, *, vector=_MISSING) -> str:
     with measure("lookup") as evidence:
-        passages = []
         if plan is not None and can_expand(speaker, query):
             # Encode the original question once. Generated keywords stay local.
             if vector is _MISSING:
@@ -361,9 +392,4 @@ def context(speaker: str, query: str, plan: str | None = None, *, vector=_MISSIN
             )
         else:
             hits = search(speaker, query)
-        for row, _ in hits:
-            label = reference(row)
-            if evidence is not None:
-                evidence.add(row, label)
-            passages.append(f"{label}\n" + " ".join(row["text"].split()))
-        return "\n\n".join(passages)
+        return _render(hits, evidence)

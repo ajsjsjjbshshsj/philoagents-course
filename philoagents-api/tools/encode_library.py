@@ -39,6 +39,7 @@ def main():
     cli.add_argument("--model", type=Path, default=ROOT / ".knowledge-cache/models/bge-m3")
     cli.add_argument("--device", default="cuda")
     cli.add_argument("--bundle", choices=("library", "chapters"), default="library")
+    cli.add_argument("--windows", action="store_true", help="Also encode two overlapping spans of long passages")
     options = cli.parse_args()
     catalog = OUTPUT / (options.bundle + ".json")
     meta = json.loads(catalog.read_bytes())
@@ -46,12 +47,24 @@ def main():
     if hashlib.sha256(raw).hexdigest() != meta["sha256"]:
         raise ValueError("Text checksum mismatch")
     texts = [part["text"] for book in json.loads(raw) for part in book]
-    matrix = vectors(options.model, texts, options.device)
+    lengths = [i for i, text in enumerate(texts) if len(text) > 590] if options.windows else []
+    spans = []
+    for i in lengths:
+        size = min(590, (len(texts[i]) + 150) // 2)
+        spans.extend([texts[i][:size], texts[i][-size:]])
+    matrix = vectors(options.model, texts + spans, options.device)
     peaks = np.max(np.abs(matrix), axis=1, keepdims=True)
     if not np.isfinite(peaks).all() or not peaks.min() > 0:
         raise ValueError("Invalid vector")
     # Per-row scales cancel out when the runtime normalizes the rows.
-    data = np.rint(127 * matrix / peaks).astype(np.int8).tobytes()
+    quantized = np.rint(127 * matrix / peaks).astype(np.int8)
+    data = quantized[:len(texts)].tobytes()
+    meta.pop("windows", None)
+    if spans:
+        windows = quantized[len(texts):].tobytes()
+        catalog.with_suffix(".windows.i8").write_bytes(windows)
+        meta["windows"] = dict(rows=len(spans), sha256=hashlib.sha256(windows).hexdigest(),
+                               textSHA256=meta["sha256"])
     meta["vectors"] = dict(model="BAAI/bge-m3", dimension=1024, rows=len(texts),
                            textSHA256=meta["sha256"], sha256=hashlib.sha256(data).hexdigest())
     catalog.with_suffix(".i8").write_bytes(data)

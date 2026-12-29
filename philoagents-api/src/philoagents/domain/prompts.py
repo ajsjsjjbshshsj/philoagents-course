@@ -219,9 +219,10 @@ def get_philosopher_prompt(*, structured=False) -> ChatPromptTemplate:
             '{"status":"insufficient"}。不要附加解释。'
             '有直接证据才给 {"status":"answered","source":1,"quote":"证据原文",'
             '"reply":"给玩家的答复","emotion":"calm"}。'
-            "source 为核心证据的整数编号。quote 从该段正文连续照录 5 到 9 个英文词或"
+            "source 为直接论证答案的整数段号。quote 必须定位到结论或理由，不能只摘题目中的词。"
+            "从该段正文连续照录 5 到 9 个英文词或"
             "至少四个汉字作为定位，不用标题、翻译或省略号。reply 用玩家语言，"
-            "不包含内部标记、编号或英文定位语句。"
+            "不包含内部标记、编号或英文定位语句。简练表达，优先用两句共约七十字保留关键条件。"
             "\n{{philosopher_context}}"
         )
     return ChatPromptTemplate.from_messages(

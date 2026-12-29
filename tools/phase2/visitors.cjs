@@ -14,7 +14,7 @@ async function run() {
     await page.route('**/*', async route => {
       const path = route.request().url();
       if (path.includes('/socrates-calm.')) portraits.push(path.split('/').pop());
-      if (!path.startsWith(url + '/') || path.endsWith('/plato-calm.jpg')) return route.abort();
+      if (!path.startsWith(url + '/') || /\/plato-calm\.(jpg|webp)$/.test(path)) return route.abort();
       if (delay && path.includes('/chat-history/')) await new Promise(r => setTimeout(r, 800));
       // Local sandbox has no knowledge index. Supply a synthetic reference
       // only for the history component and keep all server turns unchanged.

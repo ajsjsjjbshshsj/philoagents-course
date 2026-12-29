@@ -8,6 +8,8 @@ FROM python:3.11-slim AS chapters
 WORKDIR /build
 RUN pip install --no-cache-dir pypdf==6.21.4
 COPY tools/build_chapters.py tools/
+COPY tools/editions tools/editions
+COPY src/philoagents/application/rag/chapter-digests.json src/philoagents/application/rag/
 COPY src/philoagents/application/rag/chapters.json src/philoagents/application/rag/
 RUN python tools/build_chapters.py --cache /tmp/originals
 

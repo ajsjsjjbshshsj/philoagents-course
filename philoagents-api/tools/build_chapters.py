@@ -16,119 +16,41 @@ from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1] / "src/philoagents/application/rag"
 
-# Token-level errata from a second OCR pass on this specific scan. Keep
-# corrections out of search queries and out of other editions.
-_EDVAC = {
-    "tngger ctrcuzts,": "trigger circuits,",
-    "obserie": "observe",
-    "sniallei": "smaller",
-    "telescopzng operatzons,": "telescoping operations,",
-    "typc’b nnd": "types and",
-    "vaciiiiiii tiitwb iiiiil ot hc~ c.irc.iiit deiiitwts fr.oiil 111~": "vacuum tubes and other circuit elements from the",
-    "performalice. c,tc.. -411": "performance, etc. All",
-    "woiild pro(lii(,c% ail iii\\-olvcd aiid opacliie sitiiat,ioii iii": "would produce an involved and opaque situation in",
-    "oricmtation": "orientation",
-    "TW iir(’ IIO\\V att (xiiiptiiig n-ordtl \\IC 11ardly possil)lc.": "we are now attempting would be hardly possible.",
-    "orticr": "order",
-    "VY, \\vi11 hie": "we will base",
-    "c.oiisitlt,ratioiis oil R hypotlictiral elrwcnt .": "considerations on a hypothetical element.",
-    "likc": "like",
-    "vacunni t ul)cl t’.~. likrh R trioil(, nith": "vacuum tube e.g. like a triode with",
-    "(mt ity. v-itliont": "entity. without",
-    "iiito tl(~tailed": "into detailed",
-    "elrct>ro- iiiagiietir c.onsideratioiis. \\\\C r.wwiphilsixe:": "electromagnetic considerations. We re-emphasize:",
-    "siriiplificat ioii": "simplification",
-    "orily ttinporary.": "only temporary,",
-    "iiiakc": "make",
-    "prescnt": "present",
-    "tiisciission": "discussion",
-    "c’loiiients": "elements",
-    "havc": "have",
-    "electroiiiagnetic": "electromagnetic",
-    "t inie": "time",
-    "decisioiis": "decisions",
-    "prcliniiiiary tiiscussiori": "preliminary discussion",
-    "thc": "the",
-    "acrordingly eliniinated.": "accordingly eliminated.",
-    "hunian": "human",
-    "tiisciisscd": "discussed",
-    "t,he": "the",
-    "erid": "end",
-    "piirposc": "purpose",
-    "thrre:": "there:",
-    "tht.": "the",
-    "preliniinary": "preliminary",
-    "t lierc4ore": "therefore",
-    "thest.": "these",
-    "stiiiiiili. arid": "stimuli, and",
-    "synaptrc": "synaptic",
-    "rnark": "mark",
-    "t,hr": "the",
-    "elect,rornagnetic": "electromagnetic",
-    "t,ime": "time",
-    "arid": "and",
-    "udder": "adder",
-    "nom": "From",
-    "nith thrl strncturc": "with the structure",
-    "ueq": "very",
-    "autornatrc": "automatic",
-    "compvtzng": "computing",
-    "l09iral": "logical",
-    "thew concvpts niay": "these concepts may",
-    "automatzc computzng": "automatic computing",
-    "(iisuall?": "(usually",
-    "c.ornposite) devicr.": "composite) device,",
-    "considrrablr": "considerable",
-    "solvc": "solve",
-    "part,ial": "partial",
-    "indepcndent": "independent",
-    "minierically.": "numerically.",
-    "instruct,ions": "instructions",
-    "opclration": "operation",
-    "includr": "include",
-    "inforniation": "information",
-    "occnr iri": "occur in",
-    "somc": "some",
-    "vitiat,e": "vitiate",
-    "arzthmetzcal": "arithmetical",
-    "speczfic": "specific",
-    "elastzc,": "elastic,",
-    "oftintermediate": "of intermediate",
-    "t hirtl rrbniark:": "third remark:",
-    "colisiderable nienioIy. I~Iiik": "considerable memory. While",
-    "ineiiiory": "memory",
-    "whirh": "which",
-    "solnewhat": "somewhat",
-    "iievertlieless teniptiiig": "nevertheless tempting",
-    "entirc nicniory": "entire memory",
-    "csveii": "even",
-    "fniict ions": "functions",
-    "ahove. ‘This": "above. This",
-    "\\vi11 bc corisidrred": "will be considered",
-    "rrirrr~oi.,y ronstitutes": "memory constitutes",
-    "thr7d speczfic": "third specific",
-    "(togcrher": "(together",
-    "nssoriatirlp": "associative",
-    "ncrvous": "nervous",
-    "uflerent": "afferent",
-    "rrrotor": "motor",
-    "eflerent": "efferent",
-    "Thesc arr": "These are",
-    "iiipt": "input",
-    "nunierical": "numerical",
-    "part,s": "parts",
-    "inlist": "must",
-    "effwtcd": "effected",
-    "origiual": "original",
-    "uiean": "mean",
-    "inore": "more",
-    "hunlan": "human",
-    "recordang": "recording",
-    "devzce:": "device:",
-    "First Draft of H Report on the EDVAC 3": "",
-    "To sun up": "To sum up"
-}
-_MISREAD = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, sorted(_EDVAC, key=len, reverse=True))) + r")(?!\w)")
+# The ANU typeset edition has 22 illustrations whose labels interrupt sentences.
+# First prose line after each figure (zero-based, pinned to the PDF and pypdf).
+_AFTER_FIGURE = (7, 42, 41, 13, 33, 8, 39, 14, 49, 40, 12, 45, 28, 24, 30, 6, 36, 4, 34, 7, 15, 44)
+
+
+def edvac_parts(pdf):
+    seen = []
+    active = None
+    for page in range(9, len(pdf.pages) + 1):
+        lines = pdf.pages[page - 1].extract_text().splitlines()
+        if page != 9:
+            if "First Draft of a Report" not in lines[0]:
+                raise ValueError(f"Unknown page header {page}")
+            lines[0] = ""
+        for i, line in enumerate(lines):
+            if match := re.fullmatch(r"FIGURE (\d+)", line):
+                figure = int(match[1])
+                end = _AFTER_FIGURE[figure - 1]
+                if not i < end < len(lines) or len(lines[end]) < 20:
+                    raise ValueError(f"Diagram boundary changed at {figure}")
+                seen.append(figure)
+                lines[i:end] = [""] * (end - i)
+        text = "\n".join(lines)
+        # A circle drawn with the copyright glyph denotes an E-element.
+        text = text.replace("©", "○").replace("cf.{}.", "").replace("EDV AC", "EDVAC")
+        text = re.sub(r"(?m)^>\s*>\s*>\s*>", "[diagram]", text)
+        text = re.sub(r"(?m)^> ,", "[diagram],", text)
+        sections = re.split(r"(?m)^(\d+\.0 [A-Z].+)$", text)
+        for i in range(0, len(sections), 2):
+            if i:
+                active = "Section " + sections[i-1].split(".")[0]
+            if active:
+                yield from segments(sections[i], active, page)
+    if seen != list(range(1, 23)) or active != "Section 15":
+        raise ValueError("Unexpected EDVAC edition")
 
 
 def normalize(text):
@@ -152,19 +74,19 @@ def segments(text, section, page=None):
 
 def pdf_parts(work, file):
     pdf = PdfReader(file)
+    if work.get("format") == "typeset":
+        yield from edvac_parts(pdf)
+        return
     boundaries = work["sections"]
-    edvac = "EDVAC" in work["title"]
     active = None
     for page in range(boundaries[0][1], boundaries[-1][1] + 1 if work["stop"] else len(pdf.pages) + 1):
         text = pdf.pages[page-1].extract_text()
-        if edvac:
-            text = _MISREAD.sub(lambda m: _EDVAC[m[0]], text)
         text = re.sub(r"(?m)^\s*(?:\d+\s+)?First Draft of a Report on the EDVAC[^\n]*\n", "", text)
         text = re.sub(r"(?m)^\s*\d+\s*$", "", text)
         for number, start in boundaries:
             if start != page:
                 continue
-            prefix = rf"{number}\.1" if edvac else rf"{number}\."
+            prefix = rf"{number}\."
             match = re.search(rf"(?m)^\s*{prefix}\s+[A-Z]", text)
             if not match:
                 raise ValueError(f"Missing heading {number} on page {page} of {work['title']}")
@@ -187,6 +109,21 @@ def html_parts(file, work):
     def plain(value):
         return normalize(html.unescape(re.sub("<[^>]+>", " ", value)))
 
+    if work.get("format") == "zh":
+        for n, chapter in enumerate(json.loads(text), 1):
+            name = chapter["chapter"].removesuffix("篇")
+            for m, paragraph in enumerate(chapter["paragraphs"], 1):
+                yield dict(text=paragraph.strip(), section=f"《论语·{name}》 {n}.{m}", language="zh")
+        return
+    if work.get("format") == "laws":
+        prose = plain(text).replace("\u200b", "")
+        body = prose[prose.index("COROLLARY I."):prose.index("SCHOLIUM.")]
+        sections = re.split(r"COROLLARY ([IVX]+)\.", body)
+        if sections[1::2] != ["I", "II", "III", "IV", "V", "VI"]:
+            raise ValueError("Incomplete Principia corollaries")
+        for n, content in zip(sections[1::2], sections[2::2], strict=True):
+            yield from segments(content, f"Axioms, or Laws of Motion — Corollary {n}")
+        return
     if work.get("format") == "mit":
         body = re.search(r'<a name="start"></a>(.*?)<a name="end"></a>', text, re.I | re.S)
         if not body:
@@ -230,6 +167,8 @@ def prepare(work, directory, update):
     url = work["source"]
     prefix = work["format"] + "-" if work.get("format") else ""
     file = directory / (prefix + url.split("/")[-1])
+    if work.get("local"):
+        file = Path(__file__).parent / "editions" / work["local"]
     if not file.exists():
         for attempt in range(3):
             try:
@@ -274,6 +213,12 @@ def main():
                                       indent=2, ensure_ascii=False) + "\n", encoding="utf8")
     elif checksum != meta["sha256"]:
         raise ValueError("Chapter digest mismatch")
+    digests = [[hashlib.sha256(row["text"].encode()).hexdigest() for row in rows] for rows in docs]
+    index = ROOT / "chapter-digests.json"
+    if args.update:
+        index.write_text(json.dumps(digests, indent=1) + "\n", encoding="utf8")
+    elif digests != json.loads(index.read_bytes()):
+        raise ValueError("Chapter text fingerprints differ")
     (ROOT / "chapters.json.gz").write_bytes(gzip.compress(raw, mtime=0))
     print(len(docs), "sources", sum(map(len, docs)), "passages", checksum)
 

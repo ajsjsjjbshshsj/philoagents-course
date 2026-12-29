@@ -156,9 +156,14 @@ export function portraitSurface(id) {
       pending.delete(key);
     }
   }
+  let blinkAfter = Infinity;
   function preload() {
     if (navigator.connection?.saveData || ['slow-2g', '2g'].includes(navigator.connection?.effectiveType)) return;
-    emotions.forEach(loadFace);
+    // The fixed opening uses this expression. Other faces load on demand.
+    loadFace('questioning');
+    // The thinking face also supplies the blink texture. Keep it off the
+    // landing page and wait until the walk or conversation has finished.
+    if (layered) blinkAfter = performance.now() + 5000;
   }
   function change(emotion) {
     requested = emotions.includes(emotion) ? emotion : 'calm';
@@ -167,7 +172,6 @@ export function portraitSurface(id) {
   }
   loadFace('calm');
   if (layered) {
-    loadFace('thinking');
     for (const name of ['glass', 'veil']) {
       load(LAYERS + name + '.png', name === 'glass').then(texture => {
         uniforms[name].value = texture;
@@ -180,6 +184,10 @@ export function portraitSurface(id) {
   let nextBlink = performance.now() + delay();
   function update(yaw) {
     const now = performance.now();
+    if (now > blinkAfter && textures.has('questioning') && !document.hidden) {
+      blinkAfter = Infinity;
+      loadFace('thinking');
+    }
     const elapsed = now - nextBlink;
     if (elapsed >= 175) nextBlink += delay();
     uniforms.blink.value = !layered || uniforms.plainPhoto.value || !uniforms.closed.value || elapsed < 0 || elapsed >= 175 || current === 'thinking'

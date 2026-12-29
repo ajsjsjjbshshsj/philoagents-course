@@ -10,7 +10,10 @@ from urllib.parse import urlsplit
 
 from philoagents.domain.readings import READINGS
 
-_PUBLIC_HOSTS = {urlsplit(note.url).netloc for note in READINGS.values()}
+_PUBLIC_HOSTS = {urlsplit(note.url).netloc for note in READINGS.values()} | {
+    "www.dhspriory.org", "people.csail.mit.edu", "www.cs.virginia.edu",
+    "www.newtonproject.ox.ac.uk",
+}
 
 
 @dataclass

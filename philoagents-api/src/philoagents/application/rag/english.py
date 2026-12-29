@@ -4,6 +4,7 @@ import hashlib
 import re
 from collections import Counter
 from functools import lru_cache
+from itertools import chain
 from pathlib import Path
 from threading import Lock
 
@@ -11,6 +12,7 @@ import numpy as np
 from loguru import logger
 
 from philoagents.application.conversation_service.turn_evidence import measure
+from philoagents.application.rag import library
 from philoagents.application.rag.siliconflow import hosted
 from philoagents.config import settings
 from philoagents.domain.cast import PORTRAITS
@@ -100,6 +102,7 @@ def load_index():
             logger.warning("Local BGE-M3 missing. Portrait retrieval disabled.")
             index = {}
     _index = index
+    _lexicon.cache_clear()
     logger.info("English index loaded for {} speakers", len(index))
 
 
@@ -294,6 +297,7 @@ def status():
     return {
         "provider": settings.EMBEDDING_PROVIDER,
         "speakers": len(_index),
+        "library": library.status(),
         "retrieval": "ready" if ready else "degraded",
     }
 
@@ -314,10 +318,22 @@ def reference(row):
     return " — ".join(labels)
 
 
-def context(speaker: str, query: str) -> str:
+def can_expand(speaker, query):
+    return speaker in _index and not (speaker == "confucius" and next(_originals(query[:512]), None))
+
+
+@lru_cache(maxsize=4)
+def _lexicon(speaker):
+    return library.Lexicon(chain(_index[speaker][0], library.passages(speaker)))
+
+
+def context(speaker: str, query: str, plan: str = "") -> str:
     with measure("lookup") as evidence:
         passages = []
-        for row, _ in search(speaker, query):
+        hits = search(speaker, query)
+        if plan and can_expand(speaker, query):
+            hits = _lexicon(speaker).retrieve(plan, hits)
+        for row, _ in hits:
             label = reference(row)
             if evidence is not None:
                 evidence.add(row, label)

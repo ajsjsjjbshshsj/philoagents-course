@@ -45,6 +45,13 @@ def asks_for_source(text):
     ))
 
 
+def research_question(text):
+    """Use a bounded search step for independent factual turns, including named works."""
+    return asks_for_source(text) or "《" in text or (
+        independent(text) and bool(re.search(r"什么是|是什么|what is", text, re.I))
+    )
+
+
 def standalone_source_question(text):
     """An explicit request for sources can still refer to a previous argument."""
     if not asks_for_source(text) or RECALL_CUE.search(text):

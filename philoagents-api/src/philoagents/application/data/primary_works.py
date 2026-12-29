@@ -114,6 +114,27 @@ def pdf_sections(work, data):
             raise ValueError(f"Check PDF page range for {url}")
         for number in range(start, end + 1):
             text = reader.pages[number - 1].extract_text().strip()
+            if url.endswith("/Hegel/PhilosophyRight.pdf"):
+                text = re.sub(r"^(?:The Philosophy of Right/\d+|\d+/G\. W\. F\. Hegel)\s*", "", text)
+                if number == 10:
+                    _, boundary, text = text.partition("Author’s Preface")
+                    if not boundary:
+                        raise ValueError("Unexpected Dyde edition")
+                text = re.sub(r"(?<=[a-z])-\s*\n(?=[a-z])", "", text)
+                if number == 10:
+                    text = text.lstrip(". \n")
+                if number == 272:
+                    text, boundary, _ = text.partition("The End.")
+                    if not boundary:
+                        raise ValueError("Unexpected end of Dyde edition")
+                section = next(label for end_page, label in (
+                    (20, "Author’s Preface"), (50, "Introduction"), (95, "Abstract Right"),
+                    (131, "Morality"), (137, "The Ethical System"), (153, "The Family"),
+                    (193, "The Civic Community"), (261, "The State"),
+                    (265, "International Law"), (272, "World-History"),
+                ) if number <= end_page)
+                yield section, number, clean(text)
+                continue
             if url.endswith("vonneumann1951.pdf"):
                 text = text.split("DISCUSSION")[0]
                 text = re.sub(

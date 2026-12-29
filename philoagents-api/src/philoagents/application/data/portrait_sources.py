@@ -15,6 +15,7 @@ USER_AGENT = "PhiloAgentsResearch/1.0"
 MAX_BYTES = 4_000_000
 INDEX = "https://plato.stanford.edu/contents.html"
 HOSTS = {
+    "www.dhspriory.org",
     "plato.stanford.edu",
     "www.whipplelib.hps.cam.ac.uk",
     "www.ias.edu",

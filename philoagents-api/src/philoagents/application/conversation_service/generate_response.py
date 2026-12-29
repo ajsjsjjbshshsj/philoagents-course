@@ -17,8 +17,6 @@ from philoagents.application.conversation_service.workflow.state import Philosop
 from philoagents.config import settings
 from philoagents.domain.cast import GUESTS, PORTRAITS
 from philoagents.domain.emotion import DialogueStream, public_text
-from philoagents.domain.dialogue_style import research_question
-from philoagents.domain.readings import reading_for
 from philoagents.infrastructure.chat_history import OPENING
 from philoagents.infrastructure.opik_utils import tracing_enabled
 
@@ -227,11 +225,6 @@ async def get_streaming_response(
 
         async with _draft(graph, config, philosopher_id, messages) as (previous, draft):
             dialogue = DialogueStream() if philosopher_id in PORTRAITS else None
-            # Never publish search terms or unvalidated drafts as dialogue.
-            latest = next((m for m in reversed(draft["messages"]) if isinstance(m, HumanMessage)), None)
-            hold = dialogue and latest and (
-                reading_for(philosopher_id, latest.content) or research_question(latest.content)
-            )
             output_state = None
             async for mode, chunk in draft_graph.astream(
                 input={
@@ -257,10 +250,12 @@ async def get_streaming_response(
                     if turn_meta is not None and "turn_index" in update:
                         turn_meta.update(turn_index=update["turn_index"], emotion=update["emotion"])
                     continue
-                if not hold and chunk[1]["langgraph_node"] == "conversation_node" and isinstance(
-                    chunk[0], AIMessageChunk
-                ):
-                    token = public_text(chunk[0].content)
+                message, metadata = chunk
+                # Only the node knows whether this call is generating a public reply.
+                if dialogue and metadata.get("live_dialogue") is not True:
+                    continue
+                if metadata.get("langgraph_node") == "conversation_node" and isinstance(message, AIMessageChunk):
+                    token = public_text(message.content)
                     visible = dialogue.feed(token) if dialogue else token
                     if visible:
                         yield visible

@@ -2,6 +2,7 @@ import asyncio
 
 from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
+from langchain_core.runnables.config import merge_configs
 from langgraph.prebuilt import ToolNode
 
 from philoagents.application.conversation_service.turn_director import (
@@ -95,8 +96,10 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     latest = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
     speaker = state.get("philosopher_id", "")
     portrait = speaker in PORTRAITS or state["philosopher_name"] == "Socrates"
-    source_question = (portrait and latest is not None and asks_for_source(latest.content)
-                       and not RECALL_CUE.search(latest.content))
+    wants_source = portrait and latest is not None and asks_for_source(latest.content)
+    source_question = wants_source and not RECALL_CUE.search(latest.content)
+    # A tool result can be the last message, but the original question still needs validation.
+    reviewed = reading_for(speaker, latest.content) if portrait and latest is not None else None
     facts = state["philosopher_context"]
     planned = False
     direct = False
@@ -104,7 +107,7 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     # One proactive lookup, then at most one agent-chosen lookup per player turn.
     if portrait and isinstance(messages[-1], HumanMessage):
         question = messages[-1].content
-        note = reading_for(speaker, question)
+        note = reviewed
         if note:
             with measure("lookup") as evidence:
                 if evidence is not None:
@@ -188,6 +191,16 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                else "没有充分证据时只返回【对白】资料不足。")
             + source_guidance(speaker, latest.content)
         )))
+    # A broad definition question may take the normal dialogue path after turn one.
+    # Never opt search plans, checked readings, source drafts or revisions into streaming.
+    live = (portrait and latest is not None and not (planned or reviewed or wants_source)
+            and "《" not in latest.content)
+    if live:
+        # Do not rely on the model copying a past frame. Topic switches remove history.
+        directives.append(SystemMessage(content=(
+            "输出格式示例：\n【对白】让我想想。\n<thinking>\n"
+            "每次必须以【对白】开头，紧接本轮台词，末尾另起一行写表情标签。"
+        )))
     inputs = {
         "messages": messages,
         "turn_directive": directives,
@@ -206,7 +219,9 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         seconds = FIRST_REPLY_SECONDS if phase in {"initial", "answer"} else FOLLOWUP_SECONDS
         with measure("model", phase=phase) as evidence:
             async with asyncio.timeout(seconds if portrait else None):
-                response = await conversation_chain.ainvoke(inputs, config)
+                call_config = (merge_configs(config, {"metadata": {"live_dialogue": True}})
+                               if live and phase != "revision" else config)
+                response = await conversation_chain.ainvoke(inputs, call_config)
         # Keep private reasoning out of LangGraph checkpoints and subsequent prompts.
         if isinstance(response, AIMessage):
             response = response.model_copy(update={

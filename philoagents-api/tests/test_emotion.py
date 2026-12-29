@@ -18,6 +18,35 @@ def test_dialogue_frame_and_unframed_fallback():
     assert visible_reply(draft + raw) == ("早。", "laughing")
 
 
+@pytest.mark.parametrize("raw,expected", [
+    ("对白：你说得有道理。", "你说得有道理。"),
+    ("对白:  我不同意。", "我不同意。"),
+    ("对话：先让我想想。", "先让我想想。"),
+    ("对白也能成为证据。", "对白也能成为证据。"),
+    ("我说的是这句对白：你好。", "我说的是这句对白：你好。"),
+    ("对。", "对。"),
+])
+def test_leading_label_only_and_split_frames(raw, expected):
+    # An unsupported frame still waits for final validation before display.
+    assert DialogueStream().feed(raw) == ""
+    assert visible_reply(raw) == (expected, "calm")
+    framed = "【对白】" + raw + "\n<thinking>"
+    assert visible_reply(framed) == (expected, "thinking")
+    stream = DialogueStream()
+    assert "".join(stream.feed(c) for c in framed) == expected + "\n<thinking>"
+    for cut in range(len(framed) + 1):
+        stream = DialogueStream()
+        assert stream.feed(framed[:cut]) + stream.feed(framed[cut:]) == expected + "\n<thinking>"
+
+
+@pytest.mark.parametrize("prefix", ["【对话】", "【对话】：", "【对白】：", "【对白】对白："])
+def test_alternate_frame_is_hidden_on_wire_and_in_history(prefix):
+    raw = prefix + "对，先听你说。<serious>"
+    stream = DialogueStream()
+    assert "".join(stream.feed(c) for c in raw) == "对，先听你说。<serious>"
+    assert visible_reply(raw) == ("对，先听你说。", "serious")
+
+
 @pytest.mark.parametrize("emotion", sorted(EMOTIONS))
 def test_stream_every_boundary(emotion):
     text = f"好。\n\n1 < 2 也对。\r\n<{emotion}>  \n"

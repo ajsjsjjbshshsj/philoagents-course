@@ -14,6 +14,15 @@ def split_emotion(text: str) -> tuple[str, str]:
 
 
 DIALOGUE_START = "【对白】"
+_SPEAKER_LABEL = re.compile(r"^(?:对[白话][：:]|【对[白话]】[：:]?)\s*")
+_PARTIAL_LABELS = {"", "对", "对白", "对话", "【", "【对", "【对白", "【对话"}
+
+
+def _strip_label(text: str, *, framed: bool) -> str:
+    text = text.lstrip()
+    if framed and text.startswith(("：", ":")):
+        text = text[1:].lstrip()
+    return _SPEAKER_LABEL.sub("", text, count=1)
 
 
 def public_text(content) -> str:
@@ -36,11 +45,13 @@ def public_text(content) -> str:
 def visible_reply(raw: str) -> tuple[str, str]:
     """Keep the same public content in the graph and on the wire."""
     _, marker, text = raw.rpartition(DIALOGUE_START)
+    if not marker and text.lstrip().startswith("【对话】"):
+        marker, text = "【对话】", text.lstrip()[len("【对话】"):]
     # An unframed short line is still a valid fallback from a small model.
     # Reject unframed drafts rather than putting them in the next prompt.
     if not marker and (len(text) > 160 or text.count("\n") > 3 or "<think>" in text):
         raise ValueError("Expected a short Socrates reply")
-    return split_emotion(text.lstrip())
+    return split_emotion(_strip_label(text, framed=bool(marker)))
 
 
 class DialogueStream:
@@ -54,9 +65,19 @@ class DialogueStream:
         if self.started:
             return chunk
         self.prefix = (self.prefix + chunk).lstrip()
-        if self.prefix.startswith(DIALOGUE_START) and self.prefix[len(DIALOGUE_START):].strip():
+        if self.prefix.startswith("【对话】"):
+            self.prefix = DIALOGUE_START + self.prefix[len(DIALOGUE_START):]
+        if self.prefix.startswith(DIALOGUE_START):
+            # Some models add a second "对白：" even after the protocol marker.
+            # Wait for the colon before deciding whether "对白" is part of the line.
+            body = self.prefix[len(DIALOGUE_START):].lstrip()
+            visible = _strip_label(body, framed=True)
+            if body.lstrip("：:").lstrip() in _PARTIAL_LABELS or not visible:
+                self.prefix = DIALOGUE_START + body.rstrip()
+                return ""
             self.started = True
-            return self.prefix[len(DIALOGUE_START):].lstrip()
+            self.prefix = ""
+            return visible
         # Stop accumulating once the first characters disqualify this frame.
         self.prefix = self.prefix[:len(DIALOGUE_START)]
         return ""

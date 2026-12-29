@@ -20,6 +20,7 @@ from .opik_utils import configure, tracing_enabled
 from .rate_limit import allow
 from .session import InvalidSession, issue, normalize_player_id, verify
 from philoagents.application.conversation_service.turn_evidence import collect
+from philoagents.application.conversation_service.workflow.chains import get_chat_model
 from philoagents.application.conversation_service.generate_response import (
     get_response,
     get_streaming_response,
@@ -74,8 +75,11 @@ async def lifespan(app: FastAPI):
             app.state.analytics_ready = True
         except Exception:
             logger.warning("Analytics unavailable, collection disabled")
-    await asyncio.to_thread(load_index)
     try:
+        await asyncio.to_thread(load_index)
+        if settings.QWEN_API_KEY and settings.TRIAL_BUDGET_DB:
+            # Initialize the SDK and shared metered transports without making a request.
+            await asyncio.to_thread(get_chat_model)
         yield
     finally:
         hosted.close()

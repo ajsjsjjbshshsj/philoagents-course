@@ -68,3 +68,9 @@ export async function authFrame() {
 export function forgetSession() {
     localStorage.removeItem(SESSION_KEY);
 }
+
+export function adoptSession(session) {
+    if (!session?.token) return;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    if (session.player_id) setPlayerId(session.player_id);
+}

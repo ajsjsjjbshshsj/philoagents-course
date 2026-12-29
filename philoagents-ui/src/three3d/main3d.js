@@ -10,6 +10,7 @@ import { setPortrait } from '../classes/SocratesPortrait';
 import { createBillboard } from './socratesBillboard';
 import { buildWorld, DAY, DUSK } from './scene';
 import DialogueManager from '../classes/DialogueManager';
+import { mountRecoveryPanel } from './recoveryPanel';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -186,6 +187,18 @@ function openDialogue(p) {
 
 $('approach').addEventListener('click', () => goTalk(socrates.data));
 
+const recoveryPanel = mountRecoveryPanel();
+$('recovery-open').onclick = () => {
+  if (active) return;
+  recoveryPanel.open();
+  syncRendering();
+};
+$('recovery-start')?.addEventListener('click', () => recoveryPanel.open());
+recoveryPanel.dialog.addEventListener('close', () => {
+  syncRendering();
+  if (!active) canvas.focus({ preventScroll: true });
+});
+
 const directory = $('directory');
 $('choose').onclick = () => {
   if (active) return;
@@ -323,7 +336,7 @@ function faceToward(point) {
 
 // ---------- 输入：键盘 / 拖动环视 / 点击人物 / 摇杆 ----------
 window.addEventListener('keydown', (e) => {
-  if (directory.open) return;
+  if (directory.open || recoveryPanel.isOpen) return;
   if (active) {
     if (e.key === 'Escape') dialogue.closeDialogue();
     return;
@@ -554,7 +567,7 @@ function tick(time, dt, walkDt) {
     }
   });
 
-  if (started && !overview && !active && !directory.open) {
+  if (started && !overview && !active && !directory.open && !recoveryPanel.isOpen) {
     const forward = new THREE.Vector3(Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const right = new THREE.Vector3(Math.cos(player.yaw), 0, Math.sin(player.yaw));
     const move = new THREE.Vector3();
@@ -651,7 +664,7 @@ function tick(time, dt, walkDt) {
   if (overview) renderer.render(scene, camera);
   else cinema.draw(figures.get(subject.id).group.position);
   drawnFrames++;
-  const roaming = started && !active && !directory.open && !overview;
+  const roaming = started && !active && !directory.open && !recoveryPanel.isOpen && !overview;
   sampleFrame(roaming);
   if (quality.value === 'auto' && started && tier !== 'low') {
     const next = budget.sample(time, tier);
@@ -674,7 +687,7 @@ function syncRendering() {
   dragging = null;
   budget.reset();
   // A stopped WebGL loop cannot queue more GPU work behind DOM input.
-  const visible = !document.hidden && !lost && !active && !directory.open;
+  const visible = !document.hidden && !lost && !active && !directory.open && !recoveryPanel.isOpen;
   if (visible && resizePending) resize();
   loop.setActive(visible);
 }

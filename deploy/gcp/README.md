@@ -36,7 +36,7 @@ docker compose build api
 
 ## 获准上线后首次初始化
 
-先启动空数据库，再导入知识库，最后启动 API。init-mongo.js 只在空卷首次运行，给应用独立的 philoagents 库读写账号。已有卷直接修改 .env 不会轮换数据库密码。MongoDB 数据卷和 TLS 数据卷要保留，并安排异机备份。
+先启动空数据库，再导入知识库，最后启动 API。init-mongo.js 只在空卷首次运行，给应用独立的 philoagents 库读写账号。已有卷直接修改 .env 不会轮换数据库密码。MongoDB 数据卷和 TLS 数据卷要保留，并按下面的定期备份与试恢复执行。
 
 从开发库用 MongoDB Database Tools 导出下面两个集合，各自一个文件。示例是 Bash，DEV_URI 和 DEV_DB 需指向实际开发库。使用工具的文件输出参数，避免对二进制归档进行文本转码。
 
@@ -61,3 +61,22 @@ docker compose up -d --wait api caddy
 - GET /health 返回进程状态、提供方 siliconflow、speakers 12 和 retrieval ready。该接口不触发计费调用，ready 表示索引就绪且允许尝试请求。故障冷却期或缺少索引时返回 degraded 和 HTTP 200，避免反复重启。更新知识库后重启 API 重新载入。
 - 用真实域名从两个入口验证会话、WSS 流式输出、历史恢复及知识检索。用 docker stats 观察单机内存与 CPU，并检查限流、日志、云账单和外部 API 配额。
 - 前端回滚时同步检查 GAME_ORIGIN。保留上一个可用 API 镜像和数据库备份，生产回滚无需重算 BGE 向量。
+
+## 定期备份与试恢复
+
+备份不停止 API、Caddy 或 MongoDB，也不重建数据卷。`backup.py` 在运行中的 `mongo` 容器里对 `philoagents` 库执行 `mongodump --gzip --archive`，并用 SQLite 在线 `backup()` 复制 `ledger/daily.sqlite`，避免直接 `cp` 热文件。产物是带 UTC 时间戳的 `philoagents-backup-YYYYMMDDTHHMMSSZ.tar.gz`，内含 `mongo.archive.gz`、`daily.sqlite`、`manifest.json` 和 `SHA256SUMS`，旁边另有 `.tar.gz.sha256`。
+
+目录权限：备份目录 `0700`，归档与校验文件 `0600`。默认写到 `/var/backups/philoagents`。可用 `--keep-count` / `--keep-days` 清理过期份，`--offsite-dir` 或 `--offsite-hook` 做异机同步。钩子只接收归档路径，不要把数据库口令写进钩子或日志。
+
+把 `backup.py`、`restore_drill.py` 放到 `/opt/philoagents/`，并参考 `systemd/` 里的 `.service` / `.timer`。先手动跑通一次再启用定时器。
+
+```sh
+sudo install -d -m 700 /var/backups/philoagents
+sudo python3 /opt/philoagents/backup.py --root /opt/philoagents --dest /var/backups/philoagents
+sudo python3 /opt/philoagents/restore_drill.py /var/backups/philoagents/philoagents-backup-*.tar.gz --compose-dir /opt/philoagents
+sudo cp systemd/philoagents-backup.* systemd/philoagents-restore-drill.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now philoagents-backup.timer philoagents-restore-drill.timer
+```
+
+试恢复会先核对外层与包内 SHA256，再把 SQLite 恢复到临时文件，把 MongoDB 恢复到 `philoagents_drill_*` 临时库，核对 `daily` 表和集合可读、记录数有效，然后删除临时库。脚本拒绝把结果写回生产库 `philoagents` 或生产账本 `ledger/daily.sqlite`。

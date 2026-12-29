@@ -81,6 +81,30 @@
             #objective { font-size: 12px; }
             #hint { bottom: 210px; }
         }
+        #recovery { background: #211912; color: #faedd7; width: min(460px, 94vw); max-height: 90dvh;
+            border: 1px solid #b99a65; padding: clamp(14px, 2.6vw, 24px); box-shadow: 0 24px 90px #0009; }
+        #recovery::backdrop { background: #160e0988; backdrop-filter: blur(5px); }
+        #recovery header { display:flex; justify-content: space-between; align-items:center; margin-bottom: 12px; }
+        #recovery h2, #recovery h3 { font-weight: normal; margin: 0; letter-spacing: .06em; }
+        #recovery h2 { font-size: 22px; }
+        #recovery h3 { font-size: 16px; color: #dfbc7e; margin: 14px 0 8px; }
+        #recovery button { font-family: inherit; cursor: pointer; }
+        #recovery-close { width: 32px; font-size: 26px; padding: 0; color: inherit; background: none; border: 0; }
+        #recovery .recovery-privacy, #recovery .recovery-lead, #recovery .recovery-status,
+        #recovery .recovery-message { color: #d8cdb2; line-height: 1.55; font-size: 13px; margin: 8px 0; }
+        #recovery .recovery-privacy { color: #efd6a5; }
+        #recovery .recovery-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            letter-spacing: .08em; background: #302318; border: 1px solid #a98c5f; padding: 10px 12px;
+            word-break: break-all; user-select: text; -webkit-user-select: text; }
+        #recovery .recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        #recovery .recovery-actions button { border: 1px solid rgba(201,162,39,.7); background: rgba(37,28,20,.82);
+            color: #f5edd8; border-radius: 4px; padding: 7px 12px; }
+        #recovery label { display: block; font-size: 13px; color: #d8cdb2; }
+        #recovery input { width: 100%; margin-top: 6px; padding: 8px 10px; border-radius: 4px;
+            border: 1px solid #a98c5f; background: #302318; color: #f5edd8; font: inherit;
+            user-select: text; -webkit-user-select: text; }
+        #start-card .recovery-link { display: inline-block; margin-top: 12px; background: none; border: 0;
+            color: #dfbc7e; font-size: 14px; letter-spacing: .04em; cursor: pointer; text-decoration: underline; }
         #directory { background: #211912; color: #faedd7; width: min(880px, 94vw); max-height: 90dvh;
             border: 1px solid #b99a65; padding: clamp(14px, 2.6vw, 32px); box-shadow: 0 24px 90px #0009; }
         #directory::backdrop { background: #160e0988; backdrop-filter: blur(5px); }
@@ -159,6 +183,7 @@
         </div>
         <div id="toolbar">
             <button class="tool-btn" id="choose" type="button">寻找哲学家</button>
+            <button class="tool-btn" id="recovery-open" type="button">找回</button>
             <select class="tool-btn" id="quality" aria-label="画质" title="画质">
                 <option value="auto">自动画质</option>
                 <option value="high">高清</option>
@@ -196,6 +221,7 @@
             <p class="keys">WASD / 方向键移动 · 拖动环视 · 走近后按空格交谈<br/>手机用左下摇杆移动，滑动屏幕环视</p>
             <p class="model-note">对话和允许引用的相关札记会发给通义千问生成回答。使用硅基流动检索时，查询可能含你的原话。请勿输入敏感信息。</p>
             <button id="start-btn" type="button">开始漫游</button>
+            <button class="recovery-link" id="recovery-start" type="button">已有恢复码？在此找回进度</button>
         </div>
     </div>
 </body>

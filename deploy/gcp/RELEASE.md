@@ -21,7 +21,7 @@
 
 ## 主机预检
 
-现有 Ubuntu 24.04 主机使用 Python 3.12、systemd、curl 和 Compose v2。要求 /opt/philoagents 下已有项目 philoagents-prod、.env、backend.env（UID 10001，0600）、ledger/daily.sqlite、site、Caddyfile 与 compose.yaml。Caddy 绑定 ./site:/srv:ro 与 ./Caddyfile:/etc/caddy/Caddyfile:ro。既有 API 可以是 metered 或 api，之后使用 blue 与 green。只有已有 12 人索引且检索健康才允许发布。首次上线前核实账本路径和磁盘空间，备份数据库、账本和配置。发布不重建 MongoDB 或 Caddy，不重置对话和预算。
+现有 Ubuntu 24.04 主机使用 Python 3.12、systemd、curl 和 Compose v2。要求 /opt/philoagents 下已有项目 philoagents-prod、.env、backend.env（UID 10001，0600）、ledger/daily.sqlite、site、Caddyfile 与 compose.yaml。Caddy 绑定 ./site:/srv:ro 与 ./Caddyfile:/etc/caddy/Caddyfile:ro。既有 API 可以是 metered 或 api，之后使用 blue 与 green。只有已有 12 人索引且检索健康才允许发布。首次上线前核实账本路径和磁盘空间，并用 [README 中的备份与试恢复](README.md#定期备份与试恢复) 留下数据库、账本和配置副本。发布不重建 MongoDB 或 Caddy，不重置对话和预算。
 
 ## 发布与回退
 
@@ -49,7 +49,7 @@ sudo cp previous.yaml compose.yaml
 
 ## 本地验证
 
-在仓库根目录运行以下命令。测试使用随机 Compose 项目、无宿主机端口、隔离网络、模拟凭据与合成索引。结束时只清理测试项目。
+在仓库根目录运行以下命令。测试使用随机 Compose 项目、无宿主机端口、隔离网络、模拟凭据与合成索引。结束时只清理测试项目。`python -m unittest discover -s deploy/gcp` 同时覆盖发布事务、备份打包、SQLite 热备、SHA256 校验、保留策略和试恢复，不需要 GCP 或真实数据库。
 
 ```sh
 python -m unittest discover -s deploy/gcp

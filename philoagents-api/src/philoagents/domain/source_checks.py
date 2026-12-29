@@ -5,7 +5,7 @@ import json
 import re
 import unicodedata
 
-from philoagents.domain.citation import conflicts, locator
+from philoagents.domain.citation import ambiguous_excerpt, conflicts, locator, quotation_matches
 from philoagents.domain.emotion import EMOTIONS
 from philoagents.domain.temporary_reply import InsufficientEvidence
 
@@ -36,6 +36,14 @@ def parse_decision(raw, passages, *, question="", proof=None, scorer=None):
     if len(span) < (4 if re.search("[一-鿿]", span) else 12) or span not in _plain(text):
         raise InsufficientEvidence()
     classical = "论语" in label or "Analects" in label
+    if re.search("[一-鿿]", question) and ambiguous_excerpt(text):
+        raise InsufficientEvidence()
+    # A literal quotation that is present in a different numbered saying
+    # must not be silently attributed to another saying on the same topic.
+    if classical:
+        quoted = set().union(*(quotation_matches(question, p.partition("\n")[2]) for p in passages))
+        if quoted and not quotation_matches(question, text):
+            raise InsufficientEvidence()
     actual = locator(label, classical)
     requested = locator(question, classical)
     claimed = locator(body, classical)

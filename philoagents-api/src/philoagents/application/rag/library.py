@@ -14,7 +14,7 @@ from time import perf_counter
 import numpy as np
 
 from philoagents.application.rag import reranker
-from philoagents.domain.citation import locator, work_name
+from philoagents.domain.citation import ambiguous_excerpt, locator, work_name
 
 _CATALOG = Path(__file__).with_suffix(".json")
 _STOP = set("""
@@ -312,9 +312,13 @@ class Lexicon:
             candidates = set(sorted(in_work, key=lambda i: terms[i], reverse=True)[:50])
             candidates.update(sorted(in_work, key=lambda i: cosine.get(i, 0), reverse=True)[:35])
         valid, bonus = {}, {}
+        short_chapters = self.classical and re.search(r"[一-鿿]", question or "") and any(
+            self.rows[i].get("language") == "zh" for i in candidates)
         best_term = max((terms[i] for i in candidates), default=0) or 1
         best_intent = max((intent[i] for i in candidates), default=0) or 1
         for i in candidates:
+            if short_chapters and ambiguous_excerpt(self.rows[i]["text"]):
+                continue
             neighbours = self.near.get(i, ())
             shared = set(matched.get(i, ()))
             for j in neighbours:
@@ -385,6 +389,8 @@ class Lexicon:
             self.rows[i]["text"], re.I)]
         shortlist = dict.fromkeys([*ranked[:3], *arguments[:2], *nearby, *ranked[3:16]])
         for i in shortlist:
+            if self.classical and ambiguous_excerpt(self.rows[i]["text"]) and re.search("[一-鿿]", question):
+                continue
             if in_work and i not in in_work:
                 continue
             signature = _fingerprint(self.rows[i])
@@ -430,6 +436,8 @@ class Lexicon:
                 if j is None or j in order or j in support or len(order) + len(support) >= limit:
                     return
                 if in_work and j not in in_work:
+                    return
+                if self.classical and ambiguous_excerpt(self.rows[j]["text"]):
                     return
                 sig = _fingerprint(self.rows[j])
                 for k in order + support:

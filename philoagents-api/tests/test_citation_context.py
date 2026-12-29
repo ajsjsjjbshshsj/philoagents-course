@@ -47,6 +47,17 @@ def test_reject_secondary_attribution():
                        ["斯坦福哲学百科（解读）\nthe common condition"])
 
 
+def test_mixed_short_chapters_and_misattributed_literal_are_not_evidence():
+    mixed = "Analects — BOOK I\nCHAP. I. Learning a skill. CHAP. II. Training by example."
+    with pytest.raises(InsufficientEvidence):
+        parse_decision(answer("training by example"), [mixed], question="求学的道理是什么？",
+                       scorer=lambda *_: [5.0])
+    single = ["《论语·学而》 1.1\n学而时习之，不亦说乎？", "《论语·学而》 1.3\n巧言令色，鲜矣仁。"]
+    with pytest.raises(InsufficientEvidence):
+        parse_decision(answer("学而时习之"), single, question="“巧言令色”说明什么？")
+    assert parse_decision(answer("巧言令色"), single[::-1], question="“巧言令色”说明什么？")[2] == 1
+
+
 def test_direct_requires_real_confidence_and_publishes_only_final_sources(monkeypatch):
     class Direct:
         def retrieve(self, *args, **kwargs):

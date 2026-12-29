@@ -65,3 +65,16 @@ def locator(text, classical=False):
 
 def conflicts(requested, actual):
     return any(actual.get(k, v) != v for k, v in requested.items())
+
+
+def ambiguous_excerpt(text):
+    """A translation spanning several sayings is not a single citable chapter."""
+    return len(re.findall(r"\b(?:CHAP\.|CHAPTER)\s+(?:[IVXL]+|\d+)\b", text)) > 1
+
+
+def quotation_matches(question, body):
+    """A literal quotation carries more information than a thematic similarity."""
+    def clean(value):
+        return re.sub(r"[\W_]", "", unicodedata.normalize("NFKC", value).casefold())
+    phrases = re.findall(r"[“「『‘\"]([^”」』’\"]{4,120})[”」』’\"]", question)
+    return {clean(p) for p in phrases if len(clean(p)) >= 4 and clean(p) in clean(body)}

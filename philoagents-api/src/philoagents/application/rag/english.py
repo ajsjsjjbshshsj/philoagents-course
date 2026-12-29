@@ -1,5 +1,6 @@
 """Speaker-scoped retrieval from English source passages, encoded locally."""
 
+import hashlib
 import re
 from collections import Counter
 from functools import lru_cache
@@ -216,9 +217,37 @@ def subject_query(query):
     return query
 
 
+# Short primary texts that may fall between samples in the English index.
+# These are quotations, not editorial answers. Keep the chapter in the
+# reference so that even clients without expandable excerpts can locate it.
+_WEIZHENG = {
+    11: ("温故而知新，可以为师矣。", r"温故|复习.{0,8}新知|旧知.{0,8}新知"),
+    15: ("学而不思则罔，思而不学则殆。",
+         r"学而不思|思而不学|(?<![科哲数])学(?:与|和|而|、)?思(?!想)|学习.{0,8}思[考索]|思考.{0,8}学习"),
+    17: ("知之为知之，不知为不知，是知也。", r"知之为知之|不知为不知"),
+}
+
+
+def _originals(query):
+    query = query.translate(str.maketrans("學習為論語溫師舊與", "学习为论语温师旧与"))
+    chapter = re.search(r"(?:(?:论语|为政|analects)[》·\s]*2[.:·]|为政[》\s]*第?)(\d+)", query, re.I)
+    for number, (text, topic) in _WEIZHENG.items():
+        if chapter and int(chapter[1]) != number:
+            continue
+        if chapter or re.search(topic, query):
+            key = hashlib.sha256(f"analects:2.{number}:{text}".encode()).hexdigest()[:24]
+            yield dict(_id=key, philosopher_id="confucius", language="zh",
+                       title="《论语·为政》", section=f"2.{number}（原文节选）",
+                       source="https://zh.wikisource.org/zh-hans/論語/為政第二", text=text)
+
+
 def search(speaker, query):
-    """Dense cross-language retrieval over this speaker only."""
+    """Prefer direct chapter matches over unrelated semantic neighbours."""
     query = subject_query(query)
+    if speaker == "confucius":
+        originals = list(_originals(query[:512]))
+        if originals:
+            return [(row, 1.0) for row in originals[:2]]
     if speaker not in _index or not query or _SMALL_TALK.fullmatch(query):
         return []
     rows, matrix = _index[speaker]
@@ -229,6 +258,16 @@ def search(speaker, query):
     else:
         vector = encode([query[:512]])[0]
     scores = matrix @ vector
+    if speaker == "turing" and re.search(
+        r"(?:通用|万能|万用)(?:的)?(?:图灵)?(?:机|计算机)|universal (?:turing )?machine", query, re.I
+    ):
+        for i, row in enumerate(rows):
+            text = row["text"]
+            if re.search(r"\buniversal (?:turing )?machines?\b", text, re.I):
+                # Prefer the mechanism over a biographical mention.
+                scores[i] += 0.14
+                if re.search(r"\b(?:simulat\w*|imitat\w*|read the tables|rules of operation)\b", text, re.I):
+                    scores[i] += 0.18
     terms = [
         term for alias, term in _ALIASES.get(speaker, {}).items() if alias in query
     ]

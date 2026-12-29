@@ -22,7 +22,7 @@ async function test() {
         if (offline) return route.abort();
       }
       loads.push(path);
-      if (/socrates-surprised.png|layers\/veil.png/.test(path)) return route.abort();
+      if (/socrates-calm.webp|socrates-surprised.png|layers\/veil.png/.test(path)) return route.abort();
       return route.continue();
     });
     await page.addInitScript(() => {
@@ -109,6 +109,8 @@ async function test() {
     const input = page.locator('#philo-chat-input');
     await input.waitFor();
     assert(loads.some(path => path.includes('socrates-surprised.png')));
+    assert.deepEqual(loads.filter(path => path.includes('/socrates-calm.')).map(path => path.split('/').pop()),
+      ['socrates-calm.webp', 'socrates-calm.png']);
     const text = '我认为勇气来自愿意面对自己的错误。';
     async function send(drop) {
       await page.evaluate(mode => { window.drop = mode; }, drop);

@@ -1,6 +1,6 @@
 import { track } from '../services/trialEvents.js';
 import { portraitById } from '../three3d/philosophers.js';
-import { portraitURL } from './SocratesPortrait.js';
+import { loadPortrait } from './SocratesPortrait.js';
 
 const serif = '"Songti SC", "STSong", "SimSun", serif';
 const width = 1080;
@@ -26,9 +26,8 @@ export function wrapText(text, measure, maxWidth, maxLines) {
 }
 
 export async function drawCard(canvas, turn, hidePlayer) {
-  const image = new Image();
   const person = portraitById.get(turn.philosopher_id || 'socrates');
-  image.src = portraitURL(turn.emotion, person.id);
+  const image = await loadPortrait(turn.emotion || 'calm', person.id);
   await Promise.all([image.decode(), document.fonts.ready]);
   canvas.width = width;
   canvas.height = height;

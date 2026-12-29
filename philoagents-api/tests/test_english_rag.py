@@ -217,3 +217,34 @@ def test_concept_coverage_beats_repeated_title_and_formatting(monkeypatch):
     encoder.assert_called_once_with([question])
     for followup in ("请比较孔子和孟子的原文。", "请说说《孟子》的出处。", "请引用哪个篇章？"):
         assert english.subject_query(question + followup) == question + followup
+
+
+def test_unsampled_primary_text_is_retrieved_by_chapter_or_topic(monkeypatch):
+    from philoagents.application.conversation_service.turn_evidence import collect
+    from philoagents.domain.readings import reading_for
+
+    monkeypatch.setattr(english, "_index", {})
+    for query in ("學與思的關係", "思考能否代替学习", "Analects 2.15", "《论语·为政》第15章"):
+        with collect("confucius") as evidence:
+            assert reading_for("confucius", query) is None
+            assert "思而不学则殆" in english.context("confucius", query)
+            source, = evidence.sources
+            assert "2.15" in source["reference"] and "summary" not in source
+            assert len(source["textSHA256"]) == 64 and source["url"].startswith("https://")
+        assert not english.search("plato", query)
+    assert "温故" in english.context("confucius", "为政2.11")
+    for query in ("科学思想", "《论语》2.150", "学习如何管理时间"):
+        assert not english.search("confucius", query)
+
+
+def test_universal_machine_prefers_simulation_to_generic_name(monkeypatch):
+    docs = [
+        row("1", "turing", "A Turing machine with a tape."),
+        row("2", "turing", "He planned to build a universal machine."),
+        row("3", "turing", "Universal machines simulate the tables of other machines."),
+    ]
+    monkeypatch.setattr(english, "_index", {"turing": (docs, np.eye(3))})
+    monkeypatch.setattr(english, "encode", lambda _: np.array([[0.55, 0.53, 0.45]]))
+    for query in ("通用图灵机能做什么？", "万能机怎样读程序？", "universal machine"):
+        assert english.search("turing", query)[0][0] == docs[2]
+    assert english.search("turing", "图灵机的纸带呢？")[0][0] == docs[0]

@@ -1,9 +1,47 @@
 import { portraitById } from '../three3d/philosophers.js';
 
 export const emotions = ['calm', 'questioning', 'laughing', 'serious', 'thinking', 'surprised'];
+let preferWebP = true;
 export function portraitURL(emotion, id = 'socrates') {
   const key = emotions.includes(emotion) ? emotion : 'calm';
+  if (preferWebP && id === 'socrates' && key === 'calm') {
+    return 'assets/portraits/socrates/socrates-calm.webp';
+  }
   return `assets/portraits/${id}/${id}-${key}.${id === 'socrates' ? 'png' : 'jpg'}`;
+}
+
+// Share the same in-flight request between the WebGL texture, directory,
+// dialogue and inscription. A failed format is skipped for this page only.
+let calmImage;
+export function loadPortrait(emotion, id) {
+  const url = portraitURL(emotion, id);
+  const featured = id === 'socrates' && emotion === 'calm';
+  if (featured && calmImage) return calmImage;
+  const image = new Image();
+  if (featured) image.fetchPriority = 'high';
+  const ready = new Promise((resolve, reject) => {
+    image.onload = () => resolve(image);
+    image.onerror = () => {
+      if (featured && image.src.endsWith('.webp')) {
+        preferWebP = false;
+        image.src = portraitURL(emotion, id);
+      } else {
+        if (featured) calmImage = undefined;
+        reject(new Error('Portrait unavailable'));
+      }
+    };
+    image.src = url;
+  });
+  if (featured) calmImage = ready;
+  return ready;
+}
+
+export function setPortrait(image, emotion, id) {
+  if (id !== 'socrates' || emotion !== 'calm') {
+    image.src = portraitURL(emotion, id);
+    return;
+  }
+  loadPortrait(emotion, id).then(loaded => { image.src = loaded.src; }, () => image.onerror());
 }
 
 export default class SocratesPortrait {
@@ -104,7 +142,7 @@ export default class SocratesPortrait {
       if (backup) this.showImage(backup.dataset.emotion);
       return;
     }
-    if (!target.src) target.src = portraitURL(selected, this.id);
+    if (!target.src) setPortrait(target, selected, this.id);
     this.showImage(target.naturalWidth ? selected : 'calm');
   }
 

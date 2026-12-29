@@ -380,6 +380,8 @@
       "start": "^CONFUCIAN ANALECTS",
       "include": [
         "reciprocity",
+        "learning without thought",
+        "thought without learning",
         "do to others",
         "sense of shame",
         "punishment",

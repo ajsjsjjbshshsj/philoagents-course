@@ -8,10 +8,12 @@ async function run() {
   try {
     const page = await browser.newPage({viewport:{width:1280,height:720}});
     const errors = [];
+    const portraits = [];
     page.on('pageerror', e => errors.push(e.message));
     let delay = false;
     await page.route('**/*', async route => {
       const path = route.request().url();
+      if (path.includes('/socrates-calm.')) portraits.push(path.split('/').pop());
       if (!path.startsWith(url + '/') || path.endsWith('/plato-calm.jpg')) return route.abort();
       if (delay && path.includes('/chat-history/')) await new Promise(r => setTimeout(r, 800));
       // Local sandbox has no knowledge index. Supply a synthetic reference
@@ -48,6 +50,7 @@ async function run() {
       assert((await page.innerText('.socrates-talk header span')).includes(name));
       await page.waitForFunction(() => document.querySelector('.socrates-art img.active')?.naturalWidth > 0);
       if (id === 'plato') assert(await page.evaluate(() => window.__philo3d.portraitOf('plato').failed));
+      if (id === 'socrates') assert.deepEqual(portraits, ['socrates-calm.webp']);
       if (id === 'confucius' || id === 'socrates') {
         for (const [width, height] of [[390,844], [844,390], [1280,720]]) {
           await page.setViewportSize({width,height});

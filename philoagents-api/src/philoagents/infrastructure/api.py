@@ -309,6 +309,8 @@ async def answer_turn(payload, player, socket=None):
 
     if evidence.sources:
         meta["sources"] = evidence.sources
+    if receipt and evidence.model_calls:
+        meta["timing"] = evidence.timing()
     saved = await asyncio.to_thread(
         save_turn, player, speaker, payload.message, response, receipt=receipt, **meta
     )
@@ -319,8 +321,6 @@ async def answer_turn(payload, player, socket=None):
     ))
     if receipt:
         meta["kind"] = "saved"
-        if evidence.model_calls:
-            meta["timing"] = evidence.timing()
     return {"response": response, **meta}
 
 

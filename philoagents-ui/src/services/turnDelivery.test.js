@@ -5,6 +5,19 @@ import api from './ApiService.js';
 import { classify, deliver } from './turnDelivery.js';
 
 const turn = { npc: { id: 'socrates' }, message: '勇气是什么？', request: 'same-id' };
+
+test('buffered source turn uses one HTTP send and recovers only by original receipt', async t => {
+  const ws = t.mock.method(socket, 'sendMessage', () => assert.fail());
+  const post = t.mock.method(api, 'sendMessage', async () => { throw new Error('lost'); });
+  t.mock.method(api, 'receipt', async (id, request) => {
+    assert.equal(request, turn.request);
+    return {kind: 'saved', response: '已保存', timing: {model_calls: 2}};
+  });
+  const result = await deliver({...turn, message:'请举例并说明出处。'}, null, () => true, false, [0]);
+  assert.equal(result.timing.model_calls, 2);
+  assert.equal(ws.mock.callCount(), 0);
+  assert.equal(post.mock.callCount(), 1);
+});
 for (const kind of ['saved', 'unsaved', 'unknown']) {
   test('lost final frame — ' + kind, async t => {
     const sent = t.mock.method(socket, 'sendMessage', async () => { throw { sent: true }; });

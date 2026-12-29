@@ -4,6 +4,10 @@ Production builds fetch the editions listed in `src/philoagents/application/rag/
 
 For an offline development session, first use Python 3.11 with the locked dependencies to prepare the local files.
 
+The expanded supplement also includes the [Jowett Republic](https://classics.mit.edu/Plato/republic.html) books I, II, IV and VI–X. Book V is already in the base catalog. The retrieved book III ended mid-sentence and was excluded. The [Capital I](https://www.marxists.org/archive/marx/works/1867-c1/ch14.htm) selection adds chapters 12–15 and 25. Scan-specific errata in the builder use a second OCR pass on the pinned EDVAC PDF. Mathematical notation and transcription still require human review.
+
+The ranker now compares up to five distinct spans of at most 192 tokens including the question. The full passages feed the answer step. A source decision uses [JSON object mode](https://help.aliyun.com/zh/model-studio/qwen-structured-output) with an application-side check of its status, passage number and excerpt. This proves a text match only. A model can still draw a false inference from a real passage.
+
 ```sh
 python tools/build_chapters.py --cache .knowledge-cache/chapters
 python tools/fetch_ranker.py .knowledge-cache/mmarco

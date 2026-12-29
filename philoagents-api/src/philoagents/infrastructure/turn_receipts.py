@@ -66,6 +66,7 @@ class Receipt:
                 "kind": "saved", "response": doc["assistant_message"],
                 "emotion": doc.get("emotion", "calm"), "turn_index": doc.get("turn_index"),
                 "recovered": True,
+                **({"timing": doc["timing"]} if doc.get("timing") else {}),
                 **({"sources": doc["sources"]} if doc.get("sources") else {}),
             }
         if doc["state"] == "fallback":

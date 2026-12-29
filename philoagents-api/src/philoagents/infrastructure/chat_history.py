@@ -63,6 +63,7 @@ def save_turn(
         emotion: str | None = None,
         turn_index: int | None = None,
         sources: list[dict] | None = None,
+        timing: dict | None = None,
         receipt=None,
 ) -> bool:
     """保存一轮完整的玩家与 NPC 对话。"""
@@ -82,6 +83,8 @@ def save_turn(
         if turn_index is not None:
             document["turn_index"] = turn_index
     if receipt:
+        if timing:
+            document["timing"] = timing
         return receipt.finish({**document, "state": "saved"})
     _collection().insert_one(document)
     return True

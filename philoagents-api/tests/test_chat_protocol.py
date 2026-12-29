@@ -238,8 +238,9 @@ def test_source_labels_belong_to_saved_turn_and_recovery(api, turns, monkeypatch
     assert result["timing"]["model_calls"] == 1
     assert result["timing"]["lookup_ms"] >= 0
     saved = next(iter(db.rows.values()))
-    assert saved["sources"] == expected and "timing" not in saved
-    assert client.post("/chat-history/socrates/receipt", json=msg).json()["sources"] == expected
+    assert saved["sources"] == expected and saved["timing"] == result["timing"]
+    recovered = client.post("/chat-history/socrates/receipt", json=msg).json()
+    assert recovered["sources"] == expected and recovered["timing"] == result["timing"]
     for text in ("sensitive query", "passage text", "private/path"):
         assert text not in str(result) + str(saved)
 

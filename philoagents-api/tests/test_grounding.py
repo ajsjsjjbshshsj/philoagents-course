@@ -216,11 +216,12 @@ def test_sourced_question_drops_opening_but_followup_keeps_context(monkeypatch):
 
     from langchain_core.runnables import RunnableLambda
     model = AsyncMock()
-    model.ainvoke.return_value = AIMessage(content="《资本论》讨论剩余劳动。<calm>")
+    model.ainvoke.return_value = AIMessage(
+        content='{"status":"answered","source":1,"quote":"English passage","reply":"《资本论》讨论剩余劳动。"}')
     factory = Mock()
     factory.bind.return_value = RunnableLambda(model.ainvoke)
     monkeypatch.setattr(chains, "get_chat_model", lambda: factory)
-    monkeypatch.setattr(nodes, "context", lambda *_: "English passage")
+    monkeypatch.setattr(nodes, "context", lambda *_: "Reference\nEnglish passage")
     opening = AIMessage(content="无关的开场白")
     question = HumanMessage(content="资本家怎样获得剩余价值？请说明依据的作品。")
     state = dict(philosopher_id="marx", philosopher_name="Karl Marx", philosopher_context="",
@@ -230,7 +231,7 @@ def test_sourced_question_drops_opening_but_followup_keeps_context(monkeypatch):
     monkeypatch.setattr(nodes.companions, "directives", private)
     config = {"configurable": {"companion_id": "private"}}
     asyncio.run(nodes.conversation_node(state, config))
-    factory.bind.assert_called_once_with(temperature=0.15)
+    factory.bind.assert_called_once_with(temperature=0.1, response_format={"type": "json_object"})
     prompt = model.ainvoke.call_args.args[0].to_string()
     assert "无关的开场白" not in prompt and "旧摘要" not in prompt
     assert "剩余劳动" in prompt and "English passage" in prompt and question.content in prompt

@@ -336,12 +336,24 @@ def _lexicon(speaker):
     return library.Lexicon.from_snapshot(speaker, *_index[speaker])
 
 
-def context(speaker: str, query: str, plan: str | None = None) -> str:
+def prefetch(speaker, query):
+    """Overlap one question embedding with planning. Never embed the generated plan."""
+    if speaker not in _index:
+        return {}
+    with measure("lookup"):
+        return {"vector": _query_vector(subject_query(query))}
+
+
+_MISSING = object()
+
+
+def context(speaker: str, query: str, plan: str | None = None, *, vector=_MISSING) -> str:
     with measure("lookup") as evidence:
         passages = []
         if plan is not None and can_expand(speaker, query):
             # Encode the original question once. Generated keywords stay local.
-            vector = _query_vector(subject_query(query))
+            if vector is _MISSING:
+                vector = _query_vector(subject_query(query))
             slots = 5 - len(evidence.sources) if evidence is not None else 5
             hits = _lexicon(speaker).retrieve(
                 plan, [], query=vector, minimum=settings.ENGLISH_MIN_SCORE, limit=slots,
@@ -353,5 +365,5 @@ def context(speaker: str, query: str, plan: str | None = None) -> str:
             label = reference(row)
             if evidence is not None:
                 evidence.add(row, label)
-            passages.append(f"{label}\n{row['text']}")
+            passages.append(f"{label}\n" + " ".join(row["text"].split()))
         return "\n\n".join(passages)

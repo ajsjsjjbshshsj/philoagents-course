@@ -36,7 +36,14 @@ class ApiService {
   }
 
   async sendMessage(philosopher, message, companion_key, request_id) {
-    return this.request('/chat', 'POST', { message, companion_key, request_id, philosopher_id: philosopher.id });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 50000);
+    try {
+      return await this.request('/chat', 'POST', { message, companion_key, request_id,
+        philosopher_id: philosopher.id }, false, controller.signal);
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   receipt(speaker, request_id, signal) {

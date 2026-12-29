@@ -54,13 +54,14 @@ def test_source_request_uses_planner_even_with_reviewed_note(monkeypatch):
     monkeypatch.setattr(nodes, "get_chat_model", lambda **kw: planner)
     monkeypatch.setattr(nodes, "can_expand", lambda *_: True)
     answer = AsyncMock()
-    answer.ainvoke.return_value = AIMessage(content="【对白】读一读《理想国》。<calm>")
+    answer.ainvoke.return_value = AIMessage(
+        content='{"status":"answered","source":1,"quote":"Relevant material","reply":"读一读《理想国》。"}')
     monkeypatch.setattr(nodes, "get_philosopher_response_chain", lambda **kw: answer)
     plans = []
 
     def context(name, question, plan):
         plans.append(plan)
-        return "Relevant material"
+        return "Reference\nRelevant material"
 
     monkeypatch.setattr(nodes, "context", context)
     with collect("plato") as evidence:
@@ -79,7 +80,7 @@ def test_no_support_stops_before_commit_and_never_displays_unrelated_guide(monke
                  messages=[HumanMessage(content="请列出城市交通时刻表的出处。")])
     chain = AsyncMock()
     chain.ainvoke.side_effect = [AIMessage(content="| timetable | bus"),
-                                 AIMessage(content="【对白】资料不足<calm>")]
+                                 AIMessage(content='{"status":"insufficient","reply":"先说明背景，仍无法确认。"}')]
     monkeypatch.setattr(nodes, "get_chat_model", lambda **kw: chain)
     monkeypatch.setattr(nodes, "can_expand", lambda *_: True)
     monkeypatch.setattr(nodes, "get_philosopher_response_chain", lambda **kw: chain)

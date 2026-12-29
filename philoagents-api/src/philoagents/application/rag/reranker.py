@@ -26,7 +26,7 @@ def _load(directory):
     session = ort.InferenceSession(str(directory / WEIGHTS), sess_options=options,
                                    providers=["CPUExecutionProvider"])
     tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
-    tokenizer.enable_truncation(max_length=320)
+    tokenizer.enable_truncation(max_length=192)
     tokenizer.enable_padding(pad_id=tokenizer.token_to_id("<pad>") or 0)
     return tokenizer, session
 

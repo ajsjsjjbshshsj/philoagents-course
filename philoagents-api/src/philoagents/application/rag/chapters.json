@@ -1,5 +1,5 @@
 {
-  "sha256": "2d22516852ec6366f74ad6e6c094964321add29b42c5a22fb902388e6b272afb",
+  "sha256": "fcda13114287eed49cae93ea55d9ffb39a735ccf9406b84441c62dab5f6edfac",
   "works": [
     {
       "speaker": "turing",
@@ -136,7 +136,7 @@
       ],
       "stop": 9,
       "count": 71,
-      "partsSHA256": "a83359018a5f90cca22d8b4c3f35e534554bb597b447af25b81088df225ced61"
+      "partsSHA256": "d1fc86a2a665ec11f3029b5bd1cba82bc831596ffb3e28b4b9c831d2bb58e9a0"
     },
     {
       "speaker": "von-neumann",
@@ -381,13 +381,130 @@
       "source": "https://www.marxists.org/reference/subject/economics/keynes/general-theory/ch24.htm",
       "count": 26,
       "partsSHA256": "c3bcba6de0d9e5bf7431c8e3845472885fd32786a2c24ce9d83bbcec46da5a44"
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book I",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.2.i.html",
+      "format": "mit",
+      "count": 71,
+      "partsSHA256": "7f988ce25084fe95616dce2294828acea7801609abfb1fe2af3f6a6e4f36b398"
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book II",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.3.ii.html",
+      "format": "mit",
+      "count": 69,
+      "partsSHA256": "1e5a7410bcf4be176b511e5b9606032e52841ae6f5eed271bb8c410466474bdc"
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book IV",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.5.iv.html",
+      "format": "mit",
+      "count": 71,
+      "partsSHA256": "d5ba7001a908a29eba65105117c0808e425039766d92ebe2a9eff897f9a10bdf"
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book VI",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.7.vi.html",
+      "format": "mit",
+      "count": 73,
+      "partsSHA256": "e7abc79e8120eb6ff98b6449b7ab3ed28ecebb56e9e26e29163e2b974e84c501"
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book VII",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.8.vii.html",
+      "format": "mit",
+      "count": 70,
+      "partsSHA256": "929b6fd464c3510c699cddee01eaa5fce2070151690dc0c7398de01040c10294"
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book VIII",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.9.viii.html",
+      "format": "mit",
+      "count": 68,
+      "partsSHA256": "cb76ef74b143fcb6cbcd5498d754d4a43197fc78ea61eaeef8d2527cdfd20641"
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book IX",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.10.ix.html",
+      "format": "mit",
+      "count": 53,
+      "partsSHA256": "d4492cd17c483e482d2be5ff185370476b77fb37eb023d073047cf0457b589ae"
+    },
+    {
+      "speaker": "plato",
+      "title": "Republic, Book X",
+      "authors": "Plato (tr. Benjamin Jowett)",
+      "source": "https://classics.mit.edu/Plato/republic.11.x.html",
+      "format": "mit",
+      "count": 71,
+      "partsSHA256": "9ae8de3d7ecd2b2eb45786631eab47132f787db6dd492f260152ea217b1b67a1"
+    },
+    {
+      "speaker": "marx",
+      "title": "Capital I — Chapter 12",
+      "authors": "Karl Marx",
+      "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch12.htm",
+      "format": "capital",
+      "count": 23,
+      "partsSHA256": "5461adaf4cff49eb6dffb82b6ae9b8b9504c2902629c509f47512ed4de00d145"
+    },
+    {
+      "speaker": "marx",
+      "title": "Capital I — Chapter 13",
+      "authors": "Karl Marx",
+      "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch13.htm",
+      "format": "capital",
+      "count": 32,
+      "partsSHA256": "1f44b14e6cd97913b762cfb44d1efe34f592524a150303c37525e2560b448d7a"
+    },
+    {
+      "speaker": "marx",
+      "title": "Capital I — Chapter 14",
+      "authors": "Karl Marx",
+      "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch14.htm",
+      "format": "capital",
+      "count": 73,
+      "partsSHA256": "fafdf8b9edab33548580ff78571a46a6c0cc5eb1ddc9ec8475b48f9fba0fc93d"
+    },
+    {
+      "speaker": "marx",
+      "title": "Capital I — Chapter 15",
+      "authors": "Karl Marx",
+      "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch15.htm",
+      "format": "capital",
+      "count": 303,
+      "partsSHA256": "44e6cc7eec37dfd9779fe67af81ccfb59e58753796811d34b736b17ba5488c51"
+    },
+    {
+      "speaker": "marx",
+      "title": "Capital I — Chapter 25",
+      "authors": "Karl Marx",
+      "source": "https://www.marxists.org/archive/marx/works/1867-c1/ch25.htm",
+      "format": "capital",
+      "count": 219,
+      "partsSHA256": "3be5621cefe3428dc66c0e601428aa22155b7c1fe11101f5500dfa05375415f7"
     }
   ],
   "vectors": {
     "model": "BAAI/bge-m3",
     "dimension": 1024,
-    "rows": 1241,
-    "textSHA256": "2d22516852ec6366f74ad6e6c094964321add29b42c5a22fb902388e6b272afb",
-    "sha256": "01ee9485c07535a283e51d2a4d740e3dded382748dcb9b35cfb3e50f7ed3b3da"
+    "rows": 2437,
+    "textSHA256": "fcda13114287eed49cae93ea55d9ffb39a735ccf9406b84441c62dab5f6edfac",
+    "sha256": "b0d722ff2f83141f6b1f7750f377b558aa30848a092c5c92292f7b3a80dc52bd"
   }
 }

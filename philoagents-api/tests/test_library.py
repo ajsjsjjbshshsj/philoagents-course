@@ -61,7 +61,9 @@ def test_fusion_rejects_title_only_deduplicates_and_preserves_dense_fallback():
 def test_bounded_search_never_leaks_to_stream_prompt_or_memory(monkeypatch, plan):
     searches = []
     planner = FakeListChatModel(responses=[plan or ""])
-    answer = FakeListChatModel(responses=["【对白】试着从两个角度看。<calm>"])
+    answer = FakeListChatModel(responses=[
+        '{"status":"answered","source":1,"quote":"a public passage","reply":"试着从两个角度看。"}'
+    ])
     if plan is None:
         async def slow(*args):
             raise TimeoutError
@@ -75,10 +77,10 @@ def test_bounded_search_never_leaks_to_stream_prompt_or_memory(monkeypatch, plan
 
     def lookup(speaker, question, words):
         searches.append(words)
-        return "a public passage"
+        return "Reference\na public passage"
 
     def chain(**opts):
-        assert opts == {"for_sources": True}
+        assert opts == {"for_sources": True, "structured": True}
         return chains.get_philosopher_prompt() | answer
 
     monkeypatch.setattr(nodes, "context", lookup)

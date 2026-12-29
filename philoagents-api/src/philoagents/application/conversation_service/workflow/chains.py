@@ -26,8 +26,12 @@ def get_chat_model(temperature: float = 0.7) -> ChatOpenAI:
     )
 
 
-def get_philosopher_response_chain(*, with_tools: bool = True, for_sources: bool = False):
+def get_philosopher_response_chain(*, with_tools: bool = True, for_sources: bool = False, structured=False):
     model = get_chat_model()
+    if structured:
+        return get_philosopher_prompt(structured=True) | model.bind(
+            temperature=0.1, response_format={"type": "json_object"}
+        )
     if for_sources:
         # The proactive lookup already ran. Do not request tools on a sourced answer or revision.
         return get_philosopher_prompt() | model.bind(temperature=0.15)

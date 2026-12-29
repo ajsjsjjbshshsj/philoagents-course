@@ -131,6 +131,27 @@ def _key(row):
     return " ".join(row["text"].lower().split())
 
 
+def _fingerprint(row):
+    # Ignore OCR spaces and line breaks. A partial overlap can consume a full slot.
+    body = re.sub(r"[\W_]", "", _key(row))
+    return {body[i:i+12] for i in range(len(body)-11)}
+
+
+def _window(text, hints):
+    if len(text) <= 590:
+        return text
+    # Choose a focused span for expensive scoring. Return full text to the reader.
+    starts = [0, 240, max(0, len(text) - 590)]
+    return max((text[i:i+590] for i in starts),
+               key=lambda part: len(hints.intersection(_tokens(part))))
+
+
+def _work(words):
+    return {w for w in _tokens(words) if len(w) >= 3 and w not in {
+        "vol", "volume", "draft", "edition", "translated", "report", "introduction",
+    }}
+
+
 class Lexicon:
     """BM25 postings over both sampled and unsampled texts. Keep published IDs on overlap."""
 
@@ -170,7 +191,13 @@ class Lexicon:
     @classmethod
     def from_snapshot(cls, speaker, rows, matrix):
         offsets = {r["_id"]: i for i, r in enumerate(rows)}
-        index = cls([*rows, *passages(speaker)], classical=speaker == "confucius")
+        extra = list(passages(speaker))
+        # Prefer a continuous PDF page over isolated older excerpts of that page.
+        pages = {(r["source"], r["page"]) for r in extra
+                 if r["_edition"] == "chapters" and "page" in r}
+        entries = [r for r in [*rows, *extra] if r.get("_edition") == "chapters"
+                   or (r.get("source"), r.get("page")) not in pages]
+        index = cls(entries, classical=speaker == "confucius")
         bank = {catalog.stem: vectors(catalog) for catalog in _catalogs()}
         index.matrix = np.stack([
             bank[r["_edition"]][r["_offset"]] if "_offset" in r else matrix[offsets[r["_id"]]]
@@ -200,6 +227,18 @@ class Lexicon:
         if len(fields) == 1:
             title, subject = "", title
         title_terms = set(_tokens(title))
+        scope = _work(title) if question and question.count("《") == 1 else set()
+        in_work = set()
+        if scope:
+            overlaps = {}
+            for i, row in enumerate(self.rows):
+                if row.get("source", "").startswith("https://plato.stanford.edu"):
+                    continue
+                common = scope & self.titles[i]
+                if common and len(common) >= 0.5 * len(scope):
+                    overlaps[i] = len(common)
+            best = max(overlaps.values(), default=0)
+            in_work = {i for i, size in overlaps.items() if size == best}
         terms, matched = self._sparse(subject + " " + focus)
         intent, _ = self._sparse(focus)
         cosine = {}
@@ -208,9 +247,14 @@ class Lexicon:
             cosine = {i: float(score) for i, score in enumerate(similarity)}
         candidates = set(sorted(terms, key=terms.get, reverse=True)[:60])
         candidates.update(sorted(cosine, key=cosine.get, reverse=True)[:40])
+        if scope:
+            if not in_work:
+                return []
+            candidates = set(sorted(in_work, key=lambda i: terms[i], reverse=True)[:50])
+            candidates.update(sorted(in_work, key=lambda i: cosine.get(i, 0), reverse=True)[:35])
         valid, bonus = {}, {}
-        best_term = max(terms.values(), default=1)
-        best_intent = max(intent.values(), default=1)
+        best_term = max((terms[i] for i in candidates), default=0) or 1
+        best_intent = max((intent[i] for i in candidates), default=0) or 1
         for i in candidates:
             neighbours = self.near.get(i, ())
             shared = set(matched.get(i, ()))
@@ -239,7 +283,8 @@ class Lexicon:
             return dense
         ranked = sorted(valid, key=lambda i: (-valid[i] - bonus.get(i, 0), i))
         if question:
-            return self._checked(question, ranked, valid, bonus, limit, diagnostics)
+            return self._checked(question, ranked, valid, bonus, limit, diagnostics,
+                                 set(_tokens(subject + " " + focus)), in_work)
         first = ranked[0]
         if cosine and valid[first] < 0.10:
             return []
@@ -260,18 +305,32 @@ class Lexicon:
             selected.setdefault(_key(row), (row, score))
         return list(selected.values())[:limit]
 
-    def _checked(self, question, ranked, valid, bonus, limit, diagnostics):
-        # A title can nominate a candidate but cannot make it pass the body gate.
-        pool = list(dict.fromkeys([*ranked[:5], *sorted(valid, key=valid.get, reverse=True)[:4]]))
-        for i in ranked[:2]:
-            pool.extend(j for j in self.near.get(i, ()) if j not in pool)
-        pool = pool[:10]
-        subject = re.sub("《[^》]+》", "", question).strip(" ，。？")
+    def _checked(self, question, ranked, valid, bonus, limit, diagnostics, hints, in_work):
         started = perf_counter()
-        scores = reranker.logits(subject or question, [self.rows[i]["text"] for i in pool])
+        pool, fingerprints = [], []
+        skipped = 0
+        # Include a continuation in the small pool, but never without scoring it.
+        nearby = sorted(self.near.get(ranked[0], ()), key=lambda j: -valid.get(j, 0))
+        shortlist = dict.fromkeys([*ranked[:3], *nearby, *ranked[3:14]])
+        for i in shortlist:
+            if in_work and i not in in_work:
+                continue
+            signature = _fingerprint(self.rows[i])
+            if len(signature) >= 45 and any(
+                len(other) >= 45 and len(signature & other) >= 0.65 * min(len(signature), len(other))
+                for other in fingerprints
+            ):
+                skipped += 1
+                continue
+            fingerprints.append(signature)
+            pool.append(i)
+            if len(pool) == 5:
+                break
+        subject = re.sub("《[^》]+》", "", question).strip(" ，。？")
+        scores = reranker.logits(subject or question, [_window(self.rows[i]["text"], hints) for i in pool])
         if scores is None:
             # Development without weights still requires independent body support.
-            return [(self.rows[i], valid[i]) for i in ranked if valid[i] >= 0.10][:limit]
+            return [(self.rows[i], valid[i]) for i in pool if valid.get(i, 0) >= 0.10][:min(limit, 3)]
         accepted = {}
         for i, logit in zip(pool, scores, strict=True):
             # Calibrated on prior turns vs unrelated bodies. A marginal match
@@ -287,7 +346,8 @@ class Lexicon:
             best = accepted[order[0]]
             order = [i for i in order if accepted[i] >= best - 1.05][:min(limit, 3)]
         if diagnostics is not None:
-            diagnostics.update(evaluated=len(scores), selected=len(order), floor=-5.2,
+            diagnostics.update(evaluated=len(scores), deduplicated=skipped, scoped=bool(in_work),
+                               selected=len(order), floor=-5.2,
                                best_logit=round(max(scores), 3),
                                ms=round(1000 * (perf_counter() - started)))
         return [(self.rows[i], accepted[i]) for i in order]

@@ -13,12 +13,17 @@ export async function deliver(turn, onChunk, current, checkOnly = false, delays 
   const { npc, message, key, request } = turn;
   if (!checkOnly) {
     let result;
+    // Sourced answers are buffered until validated. Reuse the HTTP connection
+    // instead of opening a fresh socket for a single final response.
+    const buffered = /出处|原文|依据的作品|文献|《|which (?:book|work)|cite .*sources?/i.test(message);
     try {
-      result = await socket.sendMessage(npc, message, onChunk, key, request);
+      result = buffered
+        ? await api.sendMessage(npc, message, key, request)
+        : await socket.sendMessage(npc, message, onChunk, key, request);
     } catch (error) {
       if (!current()) return;
       // Only a socket which never sent the turn may fall back to HTTP.
-      if (error.sent === false) {
+      if (!buffered && error.sent === false) {
         try {
           result = await api.sendMessage(npc, message, key, request);
         } catch {

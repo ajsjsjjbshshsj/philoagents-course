@@ -27,7 +27,7 @@ from philoagents.domain.dialogue_style import (
     RECALL_CUE, asks_for_source, brevity, independent, research_question, standalone_source_question,
 )
 from philoagents.domain.emotion import DIALOGUE_START, EMOTIONS, visible_reply
-from philoagents.domain.source_checks import check_source_reply, parse_decision
+from philoagents.domain.source_checks import EvidenceRejection, check_source_reply, parse_decision
 from philoagents.domain.temporary_reply import InsufficientEvidence
 
 
@@ -99,6 +99,7 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                        and not RECALL_CUE.search(latest.content))
     facts = state["philosopher_context"]
     planned = False
+    direct = False
     note = None
     # One proactive lookup, then at most one agent-chosen lookup per player turn.
     if portrait and isinstance(messages[-1], HumanMessage):
@@ -115,11 +116,15 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                 and can_expand(speaker, question)):
             planned = True
             kwargs = await asyncio.to_thread(prefetch, speaker, question)
-            facts = await asyncio.to_thread(direct_context, speaker, question, kwargs.get("vector"))
+            facts = await asyncio.to_thread(direct_context, speaker, question, **kwargs)
+            direct = bool(facts)
             if not facts:
                 terms = await _plan(state["philosopher_name"], question, config)
                 facts = await asyncio.to_thread(context, speaker, question, terms, **kwargs)
             if not facts:
+                with measure("lookup") as evidence:
+                    if evidence is not None:
+                        evidence.decision = {"status": "insufficient", "reason": "no_candidates"}
                 raise InsufficientEvidence()
         elif note and can_expand(speaker, question) and not RECALL_CUE.search(question):
             # Even an informal reviewed topic can use the whole vector bank,
@@ -174,20 +179,11 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     if source_question or planned:
         directives.append(SystemMessage(content=(
             brevity(latest.content)
-            + "先讲问题的直接答案与理由，再点明具体书名。只讲足以回答的内容，随后停止。"
-            "用自己的口吻，不要以第三人称介绍自己。区分记述者说了什么和自己从中推断了什么。"
-            "优先保留核对要点中的适用条件和比较基准。只报作品或研究者，别念栏目名或提到编者。"
-            "别把单个例子的数字、概率或实验现象推广为一般规律。缺依据就指出缺哪一点。"
-            "只用直接相关的片段。分别核对每个对象、条件、操作和结论，不拼接不同论证或实验。"
-            "能做到不等于非如此不可，例子不是充要条件。中文问题用全中文释义，避免混入外文单词。"
-            "通常只写中文书名。无须报页码或小节号，若必须写则逐一对照正文，不把下节标题算作内容。"
-            "限定结论的强弱，不可将局部限制夸大成全盘否定。区分行动主体和作用对象。"
-            "只讲题目所问的一层，省略未问的旁证。百科解读不能当作原著引文。"
-            "不猜书名、章节或引文。不能跨作品挪用，也不要将不同历史阶段等同。"
-            "先在心中核实提问的论证目标，区分相同例子用于证明的不同结论。"
-            "若有前后阶段，明确每一步由谁执行、比较对象和限制条件。"
-            "百科只能转述为解读，说明是谁的解读，不要连写成自己的原著引文。不能用记忆或导读补证据缺口。"
-            "核对提问中的话由谁对谁说，不能拿另一章相近的劝告替代。若前段只是介绍异议，须找出回应。"
+            + "第一人称直接回答问题，给出理由和书名，省略编者、栏名及未经核实的章节号。"
+            "中文提问用中文释义。区分作者、记述者和被转述者，百科须注明为解读。"
+            "每个结论都保留对象、前提、比较基准和限度。能做到不等于必须如此。"
+            "不要从一个例子推成通则，或借相邻论证的理由替另一结论作证。"
+            "核对要点和记忆不能填补资料缺口。"
             + ("资料不够时只返回 JSON 对象，status 为 insufficient。" if structured
                else "没有充分证据时只返回【对白】资料不足。")
             + source_guidance(speaker, latest.content)
@@ -204,7 +200,7 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     }
     # A tool follow-up already consumes the second call. Only a rejected
     # first draft can use that slot for revision, with no tools or new search.
-    can_revise = not planned and isinstance(state["messages"][-1], HumanMessage)
+    can_revise = (direct or not planned) and isinstance(state["messages"][-1], HumanMessage)
     phase = "answer" if planned else ("initial" if can_revise else "after_tool")
     while True:
         seconds = FIRST_REPLY_SECONDS if phase in {"initial", "answer"} else FOLLOWUP_SECONDS
@@ -227,10 +223,23 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                     scorer=reranker.logits,
                 )
                 check_source_reply(latest.content, body, passages[source - 1])
-            except InsufficientEvidence:
+            except EvidenceRejection as error:
+                # Receipts never carry drafts, model-provided reasons or raw quotes.
                 if evidence:
-                    evidence.decision = {"status": "insufficient"}
-                raise
+                    evidence.decision = {"status": "insufficient", "reason": error.code, **proof}
+                    evidence.attempts[-1].update(status="rejected", reason=error.code, **proof)
+                if not direct or not can_revise:
+                    raise
+                can_revise = False
+                phase = "revision"
+                correction = SystemMessage(content=(
+                    "再次独立核对同一问题，只读给定的编号正文。"
+                    "逐段查找直接理由、异议之后的回应及其成立条件，允许同一论证由相邻段落补全。"
+                    "若有依据，选择含核心理由的段号和原文中连续的一小段，不要改写定位词。"
+                    "若仍缺乏直接依据，仍须返回 insufficient。沿用原 JSON 格式。"
+                ))
+                inputs = {**inputs, "turn_directive": [*directives, correction]}
+                continue
             if evidence:
                 evidence.decision = {"status": "answered", "source": source, **proof}
         else:
@@ -246,7 +255,9 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                 check_reading(speaker, latest.content, body)
         except UnsupportedAnswer as error:
             if evidence is not None:
-                evidence.attempts[-1]["status"] = "rejected"
+                evidence.attempts[-1].update(status="rejected", reason="reading_conflict")
+                if structured:
+                    evidence.decision = {"status": "insufficient", "reason": "reading_conflict"}
             if not can_revise:
                 raise
             can_revise = False

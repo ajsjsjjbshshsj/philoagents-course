@@ -21,11 +21,49 @@ ROOT = Path(__file__).resolve().parents[1] / "src/philoagents/application/rag"
 _AFTER_FIGURE = (7, 42, 41, 13, 33, 8, 39, 14, 49, 40, 12, 45, 28, 24, 30, 6, 36, 4, 34, 7, 15, 44)
 
 
+def _typeset_text(page):
+    """Keep TeX super/subscripts distinct even after compatibility normalization."""
+    runs = []
+
+    def collect(text, cm, tm, font, size):
+        if text:
+            runs.append((text, tm[5], size))
+
+    raw = page.extract_text(visitor_text=collect)
+    if "".join(r[0] for r in runs) != raw:
+        raise ValueError("Unexpected typeset text order")
+    # In this pinned edition, regular type is 10 pt and scripts are 7 pt.
+    # Use ASCII markers because NFKC folds superscript digits into plain digits.
+    out = []
+    baseline = None
+    previous = None
+    for text, y, size in runs:
+        shift = y - baseline if baseline is not None else 0
+        mark = ""
+        if size >= 9 and text.strip():
+            baseline = y
+        elif 6.8 < size < 7.2 and text.strip():
+            if 2.7 < shift < 4.6:
+                mark = "^"
+            elif -3.1 < shift < -1.3:
+                mark = "_"
+        if mark != previous:
+            if previous:
+                out.append("}")
+            if mark:
+                out.append(mark + "{")
+        out.append(text.lstrip(" ") if mark else text)
+        previous = mark
+    if previous:
+        out.append("}")
+    return "".join(out)
+
+
 def edvac_parts(pdf):
     seen = []
     active = None
     for page in range(9, len(pdf.pages) + 1):
-        lines = pdf.pages[page - 1].extract_text().splitlines()
+        lines = _typeset_text(pdf.pages[page - 1]).splitlines()
         if page != 9:
             if "First Draft of a Report" not in lines[0]:
                 raise ValueError(f"Unknown page header {page}")
@@ -72,15 +110,58 @@ def segments(text, section, page=None):
         text = text[end:].strip()
 
 
+def _turing_pages(pdf):
+    """Remove running heads and the facing-page slivers on this SHA-pinned scan."""
+    ends = {3: 43, 4: 41, 5: 45, 6: 44, 8: 44, 14: 44, 22: 43, 24: 44}
+    pages = []
+    for number, page in enumerate(pdf.pages, 1):
+        lines = page.extract_text().splitlines()[:ends.get(number)]
+        if number > 1:
+            header = next(i for i, line in enumerate(lines[:2]) if "INTELLIGENCE" in line)
+            lines = lines[header + 1:]
+        text = "\n".join(lines).strip()
+        text = re.sub(r"(?<=\w)\xad\s*\n\s*(?=\w)", "", text)
+        if pages and pages[-1].endswith("-") and re.match("[a-z]", text):
+            # Keep the whole word on the page on which it begins.
+            end = re.match("[a-z]+", text).end()
+            pages[-1] = pages[-1][:-1] + text[:end]
+            text = text[end:].lstrip()
+        pages.append(text)
+    # Corrections for the pinned scan only. The state tables and powers on
+    # printed pp. 17–18 are not recoverable from line wrapping alone.
+    corrections = {
+        "stilI": "still", "wiII": "will", "wiIl": "will", "alI": "all", "n~mber": "number",
+        "L~casian": "Lucasian", "tim~s": "times", "think.l ": "think. [1] ",
+        "transmigrlltion": "transmigration", "there .. are": "there are", " ..idea": " idea",
+        "Needless to say..": "Needless to say,", "anything else. ~": "anything else.",
+        'to dO,"3': 'to do," [3]', "discretestate": "discrete-state",
+    }
+    for i, page in enumerate(pages):
+        for error, reading in corrections.items():
+            page = page.replace(error, reading)
+        pages[i] = page
+    pages[6] = (pages[6].replace("1200 once", "120° once").replace("fron; outside", "from outside")
+                .replace("ql, q2 or qa", "q_1, q_2 or q_3").replace("io or i1", "i_0 or i_1"))
+    pages[6] = re.sub(r"Last State .*?(?=The output signals)",
+                      "Last State: q_1 q_2 q_3. Input i_0: q_2 q_3 q_1. Input i_1: q_1 q_2 q_3. ",
+                      pages[6], flags=re.S)
+    pages[6] = re.sub(r"State q, .*?(?=This example)", "State: q_1 q_2 q_3. Output: o_0 o_0 o_1. ",
+                      pages[6], flags=re.S)
+    pages[7] = (pages[7].replace("2165,000", "2^{165,000}").replace("1050,000", "10^{50,000}")
+                .replace("101oox50x30", "10^{100×50×30}").replace("10150,000", "10^{150,000}"))
+    return pages
+
+
 def pdf_parts(work, file):
     pdf = PdfReader(file)
     if work.get("format") == "typeset":
         yield from edvac_parts(pdf)
         return
+    cleaned = _turing_pages(pdf) if work["source"].endswith("/turing.pdf") else None
     boundaries = work["sections"]
     active = None
     for page in range(boundaries[0][1], boundaries[-1][1] + 1 if work["stop"] else len(pdf.pages) + 1):
-        text = pdf.pages[page-1].extract_text()
+        text = cleaned[page-1] if cleaned else pdf.pages[page-1].extract_text()
         text = re.sub(r"(?m)^\s*(?:\d+\s+)?First Draft of a Report on the EDVAC[^\n]*\n", "", text)
         text = re.sub(r"(?m)^\s*\d+\s*$", "", text)
         for number, start in boundaries:

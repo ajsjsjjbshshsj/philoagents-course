@@ -17,7 +17,8 @@ from philoagents.application.conversation_service.workflow.chains import (
 )
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.application.conversation_service.workflow.tools import get_tools
-from philoagents.application.rag.english import can_expand, context, prefetch
+from philoagents.application.rag import reranker
+from philoagents.application.rag.english import can_expand, context, direct_context, prefetch, subject_query
 from philoagents.domain.readings import UnsupportedAnswer, check_reading, reading_for, source_guidance
 from philoagents.config import settings
 from philoagents.infrastructure import companions
@@ -113,11 +114,11 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                      or not any(isinstance(m, HumanMessage) for m in messages[:-1]))
                 and can_expand(speaker, question)):
             planned = True
-            terms, kwargs = await asyncio.gather(
-                _plan(state["philosopher_name"], question, config),
-                asyncio.to_thread(prefetch, speaker, question),
-            )
-            facts = await asyncio.to_thread(context, speaker, question, terms, **kwargs)
+            kwargs = await asyncio.to_thread(prefetch, speaker, question)
+            facts = await asyncio.to_thread(direct_context, speaker, question, kwargs.get("vector"))
+            if not facts:
+                terms = await _plan(state["philosopher_name"], question, config)
+                facts = await asyncio.to_thread(context, speaker, question, terms, **kwargs)
             if not facts:
                 raise InsufficientEvidence()
         elif note and can_expand(speaker, question) and not RECALL_CUE.search(question):
@@ -185,7 +186,8 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             "不猜书名、章节或引文。不能跨作品挪用，也不要将不同历史阶段等同。"
             "先在心中核实提问的论证目标，区分相同例子用于证明的不同结论。"
             "若有前后阶段，明确每一步由谁执行、比较对象和限制条件。"
-            "资料来自百科时明确标明百科解读，不要自称原话。不能用记忆或导读补证据缺口。"
+            "百科只能转述为解读，说明是谁的解读，不要连写成自己的原著引文。不能用记忆或导读补证据缺口。"
+            "核对提问中的话由谁对谁说，不能拿另一章相近的劝告替代。若前段只是介绍异议，须找出回应。"
             + ("资料不够时只返回 JSON 对象，status 为 insufficient。" if structured
                else "没有充分证据时只返回【对白】资料不足。")
             + source_guidance(speaker, latest.content)
@@ -219,14 +221,18 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             return {"messages": response, "initial_lookup": facts}
         if structured:
             try:
-                body, emotion, source = parse_decision(response.content, passages)
+                proof = {}
+                body, emotion, source = await asyncio.to_thread(
+                    parse_decision, response.content, passages, question=subject_query(latest.content), proof=proof,
+                    scorer=reranker.logits,
+                )
                 check_source_reply(latest.content, body, passages[source - 1])
             except InsufficientEvidence:
                 if evidence:
                     evidence.decision = {"status": "insufficient"}
                 raise
             if evidence:
-                evidence.decision = {"status": "answered", "source": source}
+                evidence.decision = {"status": "answered", "source": source, **proof}
         else:
             body, emotion = visible_reply(response.content)
             if (source_question or planned) and body.strip(" 。！\n") == "资料不足":

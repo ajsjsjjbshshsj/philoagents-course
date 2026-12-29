@@ -14,6 +14,7 @@ from time import perf_counter
 import numpy as np
 
 from philoagents.application.rag import reranker
+from philoagents.domain.citation import locator, work_name
 
 _CATALOG = Path(__file__).with_suffix(".json")
 _STOP = set("""
@@ -55,8 +56,30 @@ def status():
 def _summary(catalog):
     manifest, books = _load(catalog)
     matrix = vectors(catalog)
+    extra = {}
+    if manifest.get("windows"):
+        _, spans = window_bank(catalog)
+        extra.update(windows=len(spans), windowSHA256=manifest["windows"]["sha256"])
     return dict(works=len(books), passages=sum(map(len, books)), sha256=manifest["sha256"],
-                vectors=len(matrix), vectorSHA256=manifest["vectors"]["sha256"])
+                vectors=len(matrix), vectorSHA256=manifest["vectors"]["sha256"], **extra)
+
+
+@lru_cache(maxsize=2)
+def window_bank(catalog):
+    manifest, books = _load(catalog)
+    meta = manifest["windows"]
+    data = catalog.with_suffix(".windows.i8").read_bytes()
+    offsets = [i for i, row in enumerate(r for book in books for r in book) if len(row["text"]) > 590]
+    if (meta["textSHA256"] != manifest["sha256"] or meta["rows"] != 2 * len(offsets)
+            or hashlib.sha256(data).hexdigest() != meta["sha256"]):
+        raise ValueError("Unmatched source windows")
+    matrix = np.frombuffer(data, dtype=np.int8).reshape(meta["rows"], 1024).astype(np.float32)
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    if not norms.min() > 0:
+        raise ValueError("Empty window")
+    matrix /= norms
+    matrix.flags.writeable = False
+    return {v: i for i, v in enumerate(offsets)}, matrix
 
 
 @lru_cache(maxsize=2)
@@ -93,7 +116,7 @@ def _passages(catalog, speaker):
         for i, part in enumerate(parts):
             identity = [speaker, work["source"], part["section"], part.get("page"), part["text"]]
             key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:24]
-            yield dict(**part, philosopher_id=speaker, language="en", _id=key,
+            yield dict({"language": "en", **part}, philosopher_id=speaker, _id=key,
                        _edition=catalog.stem, _offset=start + i, _position=None if work.get("selections") else i,
                        title=work["title"], source=work["source"], authors=work.get("authors"),
                        recorded=work.get("recorded", False) and speaker == work["speaker"])
@@ -161,6 +184,9 @@ class Lexicon:
         self.classical = classical
         self.positions = {}
         self.matrix = None
+        self.windows = []
+        self.following = {}
+        self.locators = []
         indices = {}
         for row in rows:
             key = _key(row)
@@ -174,6 +200,7 @@ class Lexicon:
                     self.postings[word].append((i, count))
                 self.lengths.append(sum(terms.values()))
                 self.titles.append(frozenset(_tokens(row["title"])))
+                self.locators.append(locator(row["title"] + " " + row.get("section", ""), classical))
                 self.rows.append(row)
             # Published IDs survive an exact overlap with the supplement.
             if row.get("_position") is not None and self.rows[i].get("source") == row["source"]:
@@ -187,6 +214,8 @@ class Lexicon:
                     a, b = self.rows[i].get("page"), self.rows[j].get("page")
                     if not (a and b and abs(a - b) > 1) and j not in self.near[i]:
                         self.near[i].append(j)
+                        if delta == 1:
+                            self.following[i] = j
 
     @classmethod
     def from_snapshot(cls, speaker, rows, matrix):
@@ -195,14 +224,27 @@ class Lexicon:
         # Prefer a continuous PDF page over isolated older excerpts of that page.
         pages = {(r["source"], r["page"]) for r in extra
                  if r["_edition"] == "chapters" and "page" in r}
-        entries = [r for r in [*rows, *extra] if r.get("_edition") == "chapters"
-                   or (r.get("source"), r.get("page")) not in pages]
+        replaced = {work["replaces"] for catalog in _catalogs() for work in _load(catalog)[0]["works"]
+                    if work.get("replaces") and work["speaker"] == speaker}
+        entries = [r for r in [*rows, *extra] if r.get("source") not in replaced and (
+            r.get("_edition") == "chapters" or (r.get("source"), r.get("page")) not in pages)]
         index = cls(entries, classical=speaker == "confucius")
         bank = {catalog.stem: vectors(catalog) for catalog in _catalogs()}
         index.matrix = np.stack([
             bank[r["_edition"]][r["_offset"]] if "_offset" in r else matrix[offsets[r["_id"]]]
             for r in index.rows
         ])
+        for catalog in _catalogs():
+            if not _load(catalog)[0].get("windows"):
+                continue
+            offsets, spans = window_bank(catalog)
+            pairs = []
+            for i, r in enumerate(index.rows):
+                if r.get("_edition") == catalog.stem and r["_offset"] in offsets:
+                    pairs.append((i, offsets[r["_offset"]]))
+            if pairs:
+                positions, keys = map(np.asarray, zip(*pairs))
+                index.windows.append((positions, spans.reshape(-1, 2, 1024)[keys]))
         return index
 
     def _sparse(self, words):
@@ -226,6 +268,7 @@ class Lexicon:
         title, subject, focus = (fields + ["", ""])[:3]
         if len(fields) == 1:
             title, subject = "", title
+        title = work_name(question or "") or title
         title_terms = set(_tokens(title))
         scope = _work(title) if question and question.count("《") == 1 else set()
         in_work = set()
@@ -239,15 +282,31 @@ class Lexicon:
                     overlaps[i] = len(common)
             best = max(overlaps.values(), default=0)
             in_work = {i for i, size in overlaps.items() if size == best}
+            if not in_work:
+                return []
         terms, matched = self._sparse(subject + " " + focus)
         intent, _ = self._sparse(focus)
         cosine = {}
+        windows = {}
         if query is not None:
             similarity = self.matrix @ query.astype(np.float32)
             cosine = {i: float(score) for i, score in enumerate(similarity)}
+            for ids, matrix in self.windows:
+                local = (matrix.reshape(-1, 1024) @ query.astype(np.float32)).reshape(-1, 2)
+                for i, values in zip(ids.tolist(), local.tolist(), strict=True):
+                    cosine[i] += 0.70 * max(0, max(values) - cosine[i])
+                    windows[i] = int(values[1] > values[0])
+        requested = locator(question or "", self.classical)
+        for key, value in requested.items():
+            candidates = in_work or range(len(self.rows))
+            constrained = {i for i in candidates if self.locators[i].get(key) == value}
+            if constrained:
+                in_work = constrained
+            elif self.classical or any(key in self.locators[i] for i in candidates):
+                return []
         candidates = set(sorted(terms, key=terms.get, reverse=True)[:60])
         candidates.update(sorted(cosine, key=cosine.get, reverse=True)[:40])
-        if scope:
+        if scope or in_work:
             if not in_work:
                 return []
             candidates = set(sorted(in_work, key=lambda i: terms[i], reverse=True)[:50])
@@ -278,13 +337,17 @@ class Lexicon:
                 bonus[i] = 0.16
             if self.rows[i].get("source", "").startswith("https://plato.stanford.edu"):
                 score -= 0.04
+            if self.classical and self.rows[i].get("language") == "zh" and question:
+                shared_pairs = {question[j:j+2] for j in range(len(question)-1)
+                                if question[j:j+2] in self.rows[i]["text"]}
+                score += min(0.45, len(shared_pairs) * 0.14)
             valid[i] = score
         if not valid:
             return dense
         ranked = sorted(valid, key=lambda i: (-valid[i] - bonus.get(i, 0), i))
         if question:
             return self._checked(question, ranked, valid, bonus, limit, diagnostics,
-                                 set(_tokens(subject + " " + focus)), in_work)
+                                 set(_tokens(subject + " " + focus)), in_work, windows)
         first = ranked[0]
         if cosine and valid[first] < 0.10:
             return []
@@ -305,13 +368,22 @@ class Lexicon:
             selected.setdefault(_key(row), (row, score))
         return list(selected.values())[:limit]
 
-    def _checked(self, question, ranked, valid, bonus, limit, diagnostics, hints, in_work):
+    def _checked(self, question, ranked, valid, bonus, limit, diagnostics, hints, in_work, windows):
         started = perf_counter()
         pool, fingerprints = [], []
         skipped = 0
         # Include a continuation in the small pool, but never without scoring it.
-        nearby = sorted(self.near.get(ranked[0], ()), key=lambda j: -valid.get(j, 0))
-        shortlist = dict.fromkeys([*ranked[:3], *nearby, *ranked[3:14]])
+        nearby = [j for i in ranked[:2] for j in self.near.get(i, ())]
+        def chapter(i):
+            row = self.rows[i]
+            return row.get("source"), row["section"].split(" — ")[0]
+        # A chapter may first state the view it later refutes. Reserve a slot
+        # for a separately scored argument in the same chapter, even far away.
+        chapters = {chapter(i) for i in ranked[:2]}
+        arguments = [i for i in ranked if chapter(i) in chapters and re.match(
+            r"^(Thus|Hence|Therefore|Consequently|We conclude|It follows|In short)\b",
+            self.rows[i]["text"], re.I)]
+        shortlist = dict.fromkeys([*ranked[:3], *arguments[:2], *nearby, *ranked[3:16]])
         for i in shortlist:
             if in_work and i not in in_work:
                 continue
@@ -324,10 +396,16 @@ class Lexicon:
                 continue
             fingerprints.append(signature)
             pool.append(i)
-            if len(pool) == 5:
+            if len(pool) == 8:
                 break
         subject = re.sub("《[^》]+》", "", question).strip(" ，。？")
-        scores = reranker.logits(subject or question, [_window(self.rows[i]["text"], hints) for i in pool])
+        def excerpt(i):
+            body = self.rows[i]["text"]
+            if i in windows:
+                size = min(590, (len(body) + 150) // 2)
+                return body[-size:] if windows[i] else body[:size]
+            return _window(body, hints)
+        scores = reranker.logits(subject or question, [excerpt(i) for i in pool])
         if scores is None:
             # Development without weights still requires independent body support.
             return [(self.rows[i], valid[i]) for i in pool if valid.get(i, 0) >= 0.10][:min(limit, 3)]
@@ -342,12 +420,42 @@ class Lexicon:
                 continue
             accepted[i] = 0.65 * base + 0.16 * logit + bonus.get(i, 0)
         order = sorted(accepted, key=accepted.get, reverse=True)
+        support = []
         if order:
             best = accepted[order[0]]
             order = [i for i in order if accepted[i] >= best - 1.05][:min(limit, 3)]
+            # Follow question/answer boundaries and short page fragments. Context
+            # cannot rescue a rejected anchor or cross a source/section boundary.
+            def add(j):
+                if j is None or j in order or j in support or len(order) + len(support) >= limit:
+                    return
+                if in_work and j not in in_work:
+                    return
+                sig = _fingerprint(self.rows[j])
+                for k in order + support:
+                    other = _fingerprint(self.rows[k])
+                    if min(len(sig), len(other)) >= 45 and len(sig & other) >= 0.65 * min(len(sig), len(other)):
+                        return
+                support.append(j)
+            for i in order:
+                if self.rows[i]["text"].rstrip().endswith(("?", "？")):
+                    add(self.following.get(i))
+            following = self.following.get(order[0])
+            if following is not None and len(self.rows[following]["text"]) < 160:
+                add(following)
+                add(self.following.get(following))
+            for j in arguments[:2]:
+                if j in accepted and accepted[j] >= best - 1.5:
+                    add(j)
+            for i in order[:2]:
+                if len(order) + len(support) >= 4:
+                    break
+                add(self.following.get(i))
+            order.extend(support)
         if diagnostics is not None:
             diagnostics.update(evaluated=len(scores), deduplicated=skipped, scoped=bool(in_work),
                                selected=len(order), floor=-5.2,
-                               best_logit=round(max(scores), 3),
+                               best_logit=round(max(scores), 3), adjacent=len(support),
+                               windows=sum(i in windows for i in pool),
                                ms=round(1000 * (perf_counter() - started)))
-        return [(self.rows[i], accepted[i]) for i in order]
+        return [(self.rows[i], accepted.get(i, 0.0)) for i in order]

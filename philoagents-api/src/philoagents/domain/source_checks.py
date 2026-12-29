@@ -1,9 +1,11 @@
 """Lightweight checks on research answers before their buffered release."""
 
+import hashlib
 import json
 import re
 import unicodedata
 
+from philoagents.domain.citation import conflicts, locator
 from philoagents.domain.emotion import EMOTIONS
 from philoagents.domain.temporary_reply import InsufficientEvidence
 
@@ -15,7 +17,7 @@ def _plain(value):
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", value).casefold())
 
 
-def parse_decision(raw, passages):
+def parse_decision(raw, passages, *, question="", proof=None, scorer=None):
     """A positive decision needs an actual span in the selected body, never just a title."""
     try:
         data = json.loads(raw)
@@ -33,13 +35,50 @@ def parse_decision(raw, passages):
     span = _plain(quote)
     if len(span) < (4 if re.search("[一-鿿]", span) else 12) or span not in _plain(text):
         raise InsufficientEvidence()
+    classical = "论语" in label or "Analects" in label
+    actual = locator(label, classical)
+    requested = locator(question, classical)
+    claimed = locator(body, classical)
+    if conflicts(requested, actual) or conflicts(claimed, actual) or conflicts(requested, claimed):
+        raise InsufficientEvidence()
+    if classical and any(actual.get(key) != value for key, value in {**claimed, **requested}.items()):
+        raise InsufficientEvidence()
+    # Check the text *around the chosen quote*, not the title or the best unrelated
+    # fragment in the pool. Use positions in canonical public text for offline audit.
+    start = _plain(text).index(span)
+    score = None
+    if question and scorer:
+        subject = re.sub("《[^》]+》", "", question).strip(" ，。？")
+        if len(text) > 480:
+            left, right = 0, len(text)
+            while left < right:
+                mid = (left + right) // 2
+                if len(_plain(text[:mid])) < start:
+                    left = mid + 1
+                else:
+                    right = mid
+            offset = min(max(0, left - 195), len(text) - 480)
+            text = text[offset:offset+480]
+        scores = scorer(subject or question, [text])
+        if scores is not None:
+            score = round(scores[0], 3)
+            if score < -5.2:
+                raise InsufficientEvidence()
+    if proof is not None:
+        proof.update(offset=start, length=len(span), spanSHA256=hashlib.sha256(span.encode()).hexdigest(),
+                     type="commentary" if "斯坦福哲学百科" in label else "text")
+        if score is not None:
+            proof["focus_logit"] = score
     body = body.strip()
     if (re.search(r"【对白】|<[^>]+>|(?:资料|证据|材料|文献|片段)(?:还|仍|暂时)?(?:不足|不够|无法核实)"
                   r"(?!时|的(?:情况|条件))|(?:不能|无法)(?:据此|直接)?(?:核实|查证)", body)
             or re.search(r"这(?:是|些是).{0,22}(?:原话|原文)[。！]?$", body)):
         raise InsufficientEvidence()
-    if "斯坦福哲学百科" in label and "百科" not in body:
-        body = "据斯坦福哲学百科的解读，" + body
+    if "斯坦福哲学百科" in label:
+        if re.search(r"(?:我在《|原文(?:是|说|写道|如下)|原话(?:是|如下)|直接引自)", body):
+            raise InsufficientEvidence()
+        if "斯坦福哲学百科" not in body:
+            body = "据斯坦福哲学百科的解读，" + body
     # Never attach a different volume to an explicitly numbered source.
     book = re.search(r"\bBook (VIII|VII|VI|IV|IX|III|II|I|V|X)\b", label, re.I)
     if book:

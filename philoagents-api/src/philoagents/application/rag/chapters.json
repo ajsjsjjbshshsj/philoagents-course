@@ -1,5 +1,5 @@
 {
-  "sha256": "fcda13114287eed49cae93ea55d9ffb39a735ccf9406b84441c62dab5f6edfac",
+  "sha256": "d1e2016f25d2dc8172cdafb4f888dd5835c01d06fcc99f47829f7ab2760e59e8",
   "works": [
     {
       "speaker": "turing",
@@ -94,49 +94,12 @@
     {
       "speaker": "von-neumann",
       "title": "First Draft of a Report on the EDVAC",
-      "source": "https://ics.uci.edu/~jajones/INF102-S18/readings/01_vonneumann.pdf",
-      "sha256": "8bd14fa458b860919a661164201ca742b847515bc4c3bffd4a6fa5ac418d53ca",
-      "sections": [
-        [
-          1,
-          7
-        ],
-        [
-          2,
-          7
-        ],
-        [
-          3,
-          10
-        ],
-        [
-          4,
-          10
-        ],
-        [
-          5,
-          12
-        ],
-        [
-          6,
-          14
-        ],
-        [
-          7,
-          17
-        ],
-        [
-          8,
-          21
-        ],
-        [
-          9,
-          24
-        ]
-      ],
-      "stop": 9,
-      "count": 71,
-      "partsSHA256": "d1fc86a2a665ec11f3029b5bd1cba82bc831596ffb3e28b4b9c831d2bb58e9a0"
+      "source": "https://comp.anu.edu.au/courses/comp6310/Papers/1945/von%20Neumann/The%20First%20Draft%20Report%20on.pdf",
+      "format": "typeset",
+      "sha256": "432508e2844be7695156fce785f002b56939fbe71b9ae1a8e7b42669f21a712c",
+      "replaces": "https://ics.uci.edu/~jajones/INF102-S18/readings/01_vonneumann.pdf",
+      "count": 194,
+      "partsSHA256": "8e556e0d57d8f5f44903598181987667ae61173e3975810349eabaa43cd6043f"
     },
     {
       "speaker": "von-neumann",
@@ -498,13 +461,36 @@
       "format": "capital",
       "count": 219,
       "partsSHA256": "3be5621cefe3428dc66c0e601428aa22155b7c1fe11101f5500dfa05375415f7"
+    },
+    {
+      "speaker": "newton",
+      "title": "Principia — Axioms, or Laws of Motion (1846)",
+      "source": "https://en.wikisource.org/wiki/The_Mathematical_Principles_of_Natural_Philosophy_%281846%29/Axioms%2C_or_Laws_of_Motion",
+      "local": "corollaries.txt",
+      "format": "laws",
+      "count": 20,
+      "partsSHA256": "1c01b954ac5272b7249f088cf1a2aec7861647b1eae04e11fc1789a760037e79"
+    },
+    {
+      "speaker": "confucius",
+      "title": "Analects — 论语",
+      "source": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E8%AE%BA%E8%AF%AD/lunyu.json",
+      "local": "lunyu.json",
+      "format": "zh",
+      "count": 512,
+      "partsSHA256": "9d933bf3bc934f5763e9a7a39d8e40bd12150db401487700c43138aea9c68c1c"
     }
   ],
   "vectors": {
     "model": "BAAI/bge-m3",
     "dimension": 1024,
-    "rows": 2437,
-    "textSHA256": "fcda13114287eed49cae93ea55d9ffb39a735ccf9406b84441c62dab5f6edfac",
-    "sha256": "b0d722ff2f83141f6b1f7750f377b558aa30848a092c5c92292f7b3a80dc52bd"
+    "rows": 3092,
+    "textSHA256": "d1e2016f25d2dc8172cdafb4f888dd5835c01d06fcc99f47829f7ab2760e59e8",
+    "sha256": "6fd8bae26421fd646163e341d76e73665cc9873f81f01bfe0253f41de0a29789"
+  },
+  "windows": {
+    "rows": 4648,
+    "sha256": "445638b1cd67d256d60de159951a01e7b12785f4449a9712f1b97c4252e52952",
+    "textSHA256": "d1e2016f25d2dc8172cdafb4f888dd5835c01d06fcc99f47829f7ab2760e59e8"
   }
 }

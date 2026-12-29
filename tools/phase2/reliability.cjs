@@ -22,7 +22,7 @@ async function test() {
         if (offline) return route.abort();
       }
       loads.push(path);
-      if (/socrates-calm.webp|socrates-surprised.png|layers\/veil.png/.test(path)) return route.abort();
+      if (/socrates-calm\.webp|socrates-questioning\.(webp|png)|layers\/veil.png/.test(path)) return route.abort();
       return route.continue();
     });
     await page.addInitScript(() => {
@@ -72,7 +72,7 @@ async function test() {
     await page.click('#start-btn');
     await page.waitForFunction(() => window.__philo3d?.portrait.emotion === 'calm');
     assert.equal(await page.evaluate(() => window.__philo3d.portrait.flat), true);
-    assert(!loads.some(path => path.includes('socrates-surprised.png')));
+    assert(!loads.some(path => /socrates-(surprised|thinking|questioning)\./.test(path)));
     for (const tier of ['high','standard','mobile','low']) {
       await page.selectOption('#quality', tier);
       const frame = await page.evaluate(() => window.__philo3d.frames);
@@ -108,7 +108,10 @@ async function test() {
     await page.click('#approach');
     const input = page.locator('#philo-chat-input');
     await input.waitFor();
-    assert(loads.some(path => path.includes('socrates-surprised.png')));
+    await page.waitForFunction(() => document.querySelector('.socrates-art img[data-emotion="questioning"]').hidden);
+    assert(loads.some(path => path.includes('socrates-questioning.png')));
+    assert(!loads.some(path => /socrates-(surprised|thinking)\./.test(path)));
+    assert.equal(await page.locator('.socrates-art img.active').getAttribute('data-emotion'), 'calm');
     assert.deepEqual(loads.filter(path => path.includes('/socrates-calm.')).map(path => path.split('/').pop()),
       ['socrates-calm.webp', 'socrates-calm.png']);
     const text = '我认为勇气来自愿意面对自己的错误。';

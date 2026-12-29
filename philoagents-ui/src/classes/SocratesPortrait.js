@@ -2,47 +2,41 @@ import { portraitById } from '../three3d/philosophers.js';
 import { watchDialogueViewport } from './dialogueViewport.js';
 
 export const emotions = ['calm', 'questioning', 'laughing', 'serious', 'thinking', 'surprised'];
-let preferWebP = true;
+const legacy = new Set();
+const images = new Map();
 export function portraitURL(emotion, id = 'socrates') {
   const key = emotions.includes(emotion) ? emotion : 'calm';
-  if (preferWebP && id === 'socrates' && key === 'calm') {
-    return 'assets/portraits/socrates/socrates-calm.webp';
-  }
-  return `assets/portraits/${id}/${id}-${key}.${id === 'socrates' ? 'png' : 'jpg'}`;
+  const stem = `assets/portraits/${id}/${id}-${key}`;
+  return legacy.has(stem) ? stem + (id === 'socrates' ? '.png' : '.jpg') : stem + '.webp';
 }
 
 // Share the same in-flight request between the WebGL texture, directory,
 // dialogue and inscription. A failed format is skipped for this page only.
-let calmImage;
-export function loadPortrait(emotion, id) {
+export function loadPortrait(emotion, id = 'socrates') {
   const url = portraitURL(emotion, id);
-  const featured = id === 'socrates' && emotion === 'calm';
-  if (featured && calmImage) return calmImage;
+  const stem = url.slice(0, url.lastIndexOf('.'));
+  if (images.has(stem)) return images.get(stem);
   const image = new Image();
-  if (featured) image.fetchPriority = 'high';
+  if (emotion === 'questioning' || (id === 'socrates' && emotion === 'calm')) image.fetchPriority = 'high';
   const ready = new Promise((resolve, reject) => {
     image.onload = () => resolve(image);
     image.onerror = () => {
-      if (featured && image.src.endsWith('.webp')) {
-        preferWebP = false;
+      if (image.src.endsWith('.webp')) {
+        legacy.add(stem);
         image.src = portraitURL(emotion, id);
       } else {
-        if (featured) calmImage = undefined;
+        images.delete(stem);
         reject(new Error('Portrait unavailable'));
       }
     };
     image.src = url;
   });
-  if (featured) calmImage = ready;
+  images.set(stem, ready);
   return ready;
 }
 
 export function setPortrait(image, emotion, id) {
-  if (id !== 'socrates' || emotion !== 'calm') {
-    image.src = portraitURL(emotion, id);
-    return;
-  }
-  loadPortrait(emotion, id).then(loaded => { image.src = loaded.src; }, () => image.onerror());
+  loadPortrait(emotion, id).then(loaded => { image.src = loaded.src; }, () => image.onerror?.());
 }
 
 // Clip only the unfinished bottom line, without changing scrollHeight or the scroll anchor.

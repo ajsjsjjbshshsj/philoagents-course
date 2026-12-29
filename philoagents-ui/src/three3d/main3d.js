@@ -6,7 +6,7 @@ import { frameBudget, frameFence, initialTier, profiles, ratioFor, renderLoop, s
 import { createCinema } from './cinema';
 import { buildHall } from './hall';
 import { PHILOSOPHERS } from './philosophers';
-import { portraitURL, setPortrait } from '../classes/SocratesPortrait';
+import { setPortrait } from '../classes/SocratesPortrait';
 import { createBillboard } from './socratesBillboard';
 import { buildWorld, DAY, DUSK } from './scene';
 import DialogueManager from '../classes/DialogueManager';
@@ -207,7 +207,7 @@ for (const person of PHILOSOPHERS) {
   image.alt = '';
   image.onerror = () => {
     image.onerror = () => { image.hidden = true; };
-    image.src = portraitURL('questioning', person.id);
+    setPortrait(image, 'questioning', person.id);
   };
   setPortrait(image, 'calm', person.id);
   const title = document.createElement('span');

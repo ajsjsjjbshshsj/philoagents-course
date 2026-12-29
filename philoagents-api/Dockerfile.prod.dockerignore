@@ -5,6 +5,8 @@
 !tools/
 tools/*
 !tools/build_chapters.py
+!tools/editions/
+!tools/editions/**
 !tools/fetch_ranker.py
 !src/
 src/*

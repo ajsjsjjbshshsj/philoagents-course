@@ -101,6 +101,12 @@ def test_checked_out_catalog_has_text_verification_without_download():
         edvac = next(doc for w, doc in zip(catalog["works"], docs) if w.get("format") == "typeset")
         assert not any("FIGURE " in p["text"] or "CLOCK PULSE" in p["text"] for p in edvac)
         assert any("central clock" in p["text"] for p in edvac)
+        equations = " ".join(p["text"] for p in edvac)
+        assert all(s in equations for s in ("27^{2} = 729", "2^{−27}", "10^{−8}"))
+        computing = next(doc for w, doc in zip(catalog["works"], docs) if w["source"].endswith("/turing.pdf"))
+        text = " ".join(p["text"] for p in computing)
+        assert all(s not in text for s in ("MACffiNERY", "im mortal", "be tween", "universal ma-"))
+        assert all(s in text for s in ("universal machines", "immortal soul", "10^{150,000}"))
         assert {p["section"] for p in edvac} == {f"Section {n}" for n in range(1, 16)}
         zh = next(doc for w, doc in zip(catalog["works"], docs) if w.get("format") == "zh")
         assert len(zh) == 512 and all(p["language"] == "zh" for p in zh)

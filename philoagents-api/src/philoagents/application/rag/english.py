@@ -346,13 +346,13 @@ def prefetch(speaker, query):
     if speaker not in _index:
         return {}
     with measure("lookup"):
-        return {"vector": _query_vector(subject_query(query))}
+        return {"vector": _query_vector(subject_query(query)), "score_cache": {}}
 
 
 _MISSING = object()
 
 
-def direct_context(speaker, query, vector):
+def direct_context(speaker, query, vector=None, *, score_cache=None):
     """Only publish a direct lookup after it passes the confidence gate."""
     if vector is None or ("《" in query and not work_name(query)):
         return ""
@@ -360,9 +360,13 @@ def direct_context(speaker, query, vector):
         diagnostics = {}
         hits = _lexicon(speaker).retrieve(
             "", [], query=vector, question=subject_query(query), minimum=settings.ENGLISH_MIN_SCORE,
+            probe=True, score_cache=score_cache,
             limit=5 - len(evidence.sources) if evidence else 5, diagnostics=diagnostics,
         )
-        if not hits or diagnostics.get("best_logit", -100) < -2.2:
+        lead = diagnostics.get("lead_logit", diagnostics.get("best_logit"))
+        if not hits or lead is None or lead < library.DIRECT_FLOOR:
+            if evidence is not None:
+                evidence.rerank.update(direct=False, preview=diagnostics)
             return ""
         if evidence is not None:
             evidence.rerank.update(diagnostics, direct=True)
@@ -379,7 +383,7 @@ def _render(hits, evidence):
     return "\n\n".join(passages)
 
 
-def context(speaker: str, query: str, plan: str | None = None, *, vector=_MISSING) -> str:
+def context(speaker: str, query: str, plan: str | None = None, *, vector=_MISSING, score_cache=None) -> str:
     with measure("lookup") as evidence:
         if plan is not None and can_expand(speaker, query):
             # Encode the original question once. Generated keywords stay local.
@@ -387,7 +391,7 @@ def context(speaker: str, query: str, plan: str | None = None, *, vector=_MISSIN
                 vector = _query_vector(subject_query(query))
             slots = 5 - len(evidence.sources) if evidence is not None else 5
             hits = _lexicon(speaker).retrieve(
-                plan, [], query=vector, minimum=settings.ENGLISH_MIN_SCORE, limit=slots,
+                plan, [], query=vector, minimum=settings.ENGLISH_MIN_SCORE, limit=slots, score_cache=score_cache,
                 question=subject_query(query), diagnostics=evidence.rerank if evidence else None,
             )
         else:

@@ -1,5 +1,5 @@
 {
-  "sha256": "d1e2016f25d2dc8172cdafb4f888dd5835c01d06fcc99f47829f7ab2760e59e8",
+  "sha256": "4fe45898e257b21adc2227548af6635d54f3ec9f5613186baafe7aa732d26f1a",
   "works": [
     {
       "speaker": "turing",
@@ -37,8 +37,8 @@
         ]
       ],
       "stop": null,
-      "count": 88,
-      "partsSHA256": "8611b81e5a76a3ab1e322e1e260fdce815840ee9aef5c336ce56c48730513ae9"
+      "count": 82,
+      "partsSHA256": "b606941949c1a0b0403d9d4aac6604c4c10eadf33bee0baa1b411c39f11fc849"
     },
     {
       "speaker": "turing",
@@ -99,7 +99,7 @@
       "sha256": "432508e2844be7695156fce785f002b56939fbe71b9ae1a8e7b42669f21a712c",
       "replaces": "https://ics.uci.edu/~jajones/INF102-S18/readings/01_vonneumann.pdf",
       "count": 194,
-      "partsSHA256": "8e556e0d57d8f5f44903598181987667ae61173e3975810349eabaa43cd6043f"
+      "partsSHA256": "e8c58946988dc4c505c9ce196f07a3718962d171f4ab809b7519dbc385a8e17c"
     },
     {
       "speaker": "von-neumann",
@@ -481,16 +481,16 @@
       "partsSHA256": "9d933bf3bc934f5763e9a7a39d8e40bd12150db401487700c43138aea9c68c1c"
     }
   ],
+  "windows": {
+    "rows": 4642,
+    "sha256": "420136618eefdc22bd63fe9df54ee7fa8524dc3da2b6f0e0722dcc420389b8af",
+    "textSHA256": "4fe45898e257b21adc2227548af6635d54f3ec9f5613186baafe7aa732d26f1a"
+  },
   "vectors": {
     "model": "BAAI/bge-m3",
     "dimension": 1024,
-    "rows": 3092,
-    "textSHA256": "d1e2016f25d2dc8172cdafb4f888dd5835c01d06fcc99f47829f7ab2760e59e8",
-    "sha256": "6fd8bae26421fd646163e341d76e73665cc9873f81f01bfe0253f41de0a29789"
-  },
-  "windows": {
-    "rows": 4648,
-    "sha256": "445638b1cd67d256d60de159951a01e7b12785f4449a9712f1b97c4252e52952",
-    "textSHA256": "d1e2016f25d2dc8172cdafb4f888dd5835c01d06fcc99f47829f7ab2760e59e8"
+    "rows": 3086,
+    "textSHA256": "4fe45898e257b21adc2227548af6635d54f3ec9f5613186baafe7aa732d26f1a",
+    "sha256": "170ba3c106ca7a7fc7392e2f82842038e9ee89eb8a00711d74a6a3bdfbd3bd9d"
   }
 }

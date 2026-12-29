@@ -89,6 +89,7 @@ def test_no_support_stops_before_commit_and_never_displays_unrelated_guide(monke
         with pytest.raises(InsufficientEvidence) as exc:
             asyncio.run(nodes.conversation_node(state, {}))
         assert evidence.model_calls == calls
+        assert evidence.decision["reason"] == ("model_declined" if facts else "no_candidates")
         result = temporary_reply("plato", failure_reason(exc.value))
         assert result["reason"] == "insufficient_evidence"
         assert "未保存" in result["notice"] and "导读" not in result["notice"]

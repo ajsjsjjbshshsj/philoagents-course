@@ -160,6 +160,29 @@ def _fingerprint(row):
     return {body[i:i+12] for i in range(len(body)-11)}
 
 
+# The shorter excerpt determines coverage. The same cut applies to scored
+# candidates and continuations, even when editions use different URLs.
+def _overlaps(a, b):
+    size = min(len(a), len(b))
+    return size >= 45 and len(a & b) >= .35 * size
+
+
+DIRECT_FLOOR = -1.5
+
+
+def _score(subject, excerpts, cache):
+    """Share only exact question/excerpt pairs across the two passes of one turn."""
+    if cache is None:
+        return reranker.logits(subject, excerpts)
+    missing = list(dict.fromkeys(text for text in excerpts if (subject, text) not in cache))
+    if missing:
+        values = reranker.logits(subject, missing)
+        if values is None:
+            return None
+        cache.update(((subject, text), value) for text, value in zip(missing, values, strict=True))
+    return [cache[subject, text] for text in excerpts]
+
+
 def _window(text, hints):
     if len(text) <= 590:
         return text
@@ -262,7 +285,7 @@ class Lexicon:
         return scores, matched
 
     def retrieve(self, plan, dense, *, query=None, minimum=0.45, limit=5,
-                 question=None, diagnostics=None):
+                 question=None, diagnostics=None, probe=False, score_cache=None):
         """Rerank the union by multilingual cosine, subject, focus and local context."""
         fields = plan[:512].split("|", 2)
         title, subject, focus = (fields + ["", ""])[:3]
@@ -351,7 +374,7 @@ class Lexicon:
         ranked = sorted(valid, key=lambda i: (-valid[i] - bonus.get(i, 0), i))
         if question:
             return self._checked(question, ranked, valid, bonus, limit, diagnostics,
-                                 set(_tokens(subject + " " + focus)), in_work, windows)
+                                 set(_tokens(subject + " " + focus)), in_work, windows, probe, score_cache)
         first = ranked[0]
         if cosine and valid[first] < 0.10:
             return []
@@ -372,7 +395,8 @@ class Lexicon:
             selected.setdefault(_key(row), (row, score))
         return list(selected.values())[:limit]
 
-    def _checked(self, question, ranked, valid, bonus, limit, diagnostics, hints, in_work, windows):
+    def _checked(self, question, ranked, valid, bonus, limit, diagnostics, hints, in_work, windows,
+                 probe, score_cache):
         started = perf_counter()
         pool, fingerprints = [], []
         skipped = 0
@@ -394,15 +418,12 @@ class Lexicon:
             if in_work and i not in in_work:
                 continue
             signature = _fingerprint(self.rows[i])
-            if len(signature) >= 45 and any(
-                len(other) >= 45 and len(signature & other) >= 0.65 * min(len(signature), len(other))
-                for other in fingerprints
-            ):
+            if any(_overlaps(signature, other) for other in fingerprints):
                 skipped += 1
                 continue
             fingerprints.append(signature)
             pool.append(i)
-            if len(pool) == 8:
+            if len(pool) == (6 if hints else 8):
                 break
         subject = re.sub("《[^》]+》", "", question).strip(" ，。？")
         def excerpt(i):
@@ -411,7 +432,22 @@ class Lexicon:
                 size = min(590, (len(body) + 150) // 2)
                 return body[-size:] if windows[i] else body[:size]
             return _window(body, hints)
-        scores = reranker.logits(subject or question, [excerpt(i) for i in pool])
+        if not pool:
+            return []
+        excerpts = [excerpt(i) for i in pool]
+        reused = sum((subject or question, text) in score_cache for text in excerpts) if score_cache else 0
+        # Only a convincing hit up front can bypass the planner. Weak previews
+        # stop early. Strong ones still get the full context and adjacent arguments.
+        count = 4 if probe else len(pool)
+        scores = _score(subject or question, excerpts[:count], score_cache)
+        if probe and scores is not None and len(pool) > count:
+            if max(scores) >= DIRECT_FLOOR:
+                more = _score(subject or question, excerpts[count:], score_cache)
+                if more is None:
+                    return []
+                scores = [*scores, *more]
+            else:
+                pool = pool[:count]
         if scores is None:
             # Development without weights still requires independent body support.
             return [(self.rows[i], valid[i]) for i in pool if valid.get(i, 0) >= 0.10][:min(limit, 3)]
@@ -442,7 +478,7 @@ class Lexicon:
                 sig = _fingerprint(self.rows[j])
                 for k in order + support:
                     other = _fingerprint(self.rows[k])
-                    if min(len(sig), len(other)) >= 45 and len(sig & other) >= 0.65 * min(len(sig), len(other)):
+                    if _overlaps(sig, other):
                         return
                 support.append(j)
             for i in order:
@@ -463,7 +499,8 @@ class Lexicon:
         if diagnostics is not None:
             diagnostics.update(evaluated=len(scores), deduplicated=skipped, scoped=bool(in_work),
                                selected=len(order), floor=-5.2,
-                               best_logit=round(max(scores), 3), adjacent=len(support),
+                               best_logit=round(max(scores), 3), adjacent=len(support), reused=reused,
+                               lead_logit=round(scores[pool.index(order[0])], 3) if order else None,
                                windows=sum(i in windows for i in pool),
                                ms=round(1000 * (perf_counter() - started)))
         return [(self.rows[i], accepted.get(i, 0.0)) for i in order]

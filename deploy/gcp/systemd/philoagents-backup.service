@@ -1,0 +1,15 @@
+[Unit]
+Description=PhiloAgents online MongoDB and SQLite backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/philoagents
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# Destinations stay root-owned and mode 0700. Do not point --dest at the live ledger.
+ExecStart=/usr/bin/python3 /opt/philoagents/backup.py --root /opt/philoagents --dest /var/backups/philoagents --keep-count 14 --keep-days 14
+# Optional off-host copy, uncomment after reviewing the hook:
+# ExecStart=/usr/bin/python3 /opt/philoagents/backup.py --root /opt/philoagents --dest /var/backups/philoagents --keep-count 14 --keep-days 14 --offsite-dir /mnt/offsite/philoagents

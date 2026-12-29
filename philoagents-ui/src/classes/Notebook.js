@@ -1,4 +1,5 @@
 import ApiService from '../services/ApiService';
+import { getCompanionKey } from '../companionKey.js';
 
 const topics = [
   '你有没有为坚持自己的看法，付出过什么代价？',
@@ -8,17 +9,7 @@ const topics = [
 ];
 
 function deviceKey() {
-  const name = 'philoagents_notebook_v1';
-  try {
-    let value = localStorage.getItem(name);
-    if (!value) {
-      value = crypto.randomUUID();
-      localStorage.setItem(name, value);
-    }
-    return value;
-  } catch {
-    return null;
-  }
+  return getCompanionKey();
 }
 
 function action(text, fn) {

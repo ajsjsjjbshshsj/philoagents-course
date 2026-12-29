@@ -13,7 +13,7 @@ from pymongo.errors import PyMongoError
 
 from philoagents.domain.temporary_reply import failure_reason, temporary_reply
 from .turn_receipts import Receipt, RequestConflict
-from . import analytics, companions
+from . import analytics, companions, recovery
 from .trial_budget import check_storage, close_clients
 from .chat_history import ensure_indexes, get_turns, open_portrait, open_socrates, save_turn
 from .opik_utils import configure, tracing_enabled
@@ -65,6 +65,7 @@ async def lifespan(app: FastAPI):
         )
     await asyncio.to_thread(check_storage)
     await asyncio.to_thread(ensure_indexes)
+    await asyncio.to_thread(recovery.ensure_indexes)
     app.state.analytics_ready = False
     if settings.ANALYTICS_ENABLED:
         try:
@@ -198,6 +199,44 @@ async def create_session(payload: SessionRequest, request: Request):
     player_id = normalize_player_id(payload.player_id)
     token, expires_at = issue(player_id)
     return {"token": token, "expires_at": expires_at, "player_id": player_id}
+
+
+@app.post("/recovery/status")
+async def recovery_status(payload: SessionRequest, request: Request):
+    player_id = resolve_player_id(request, payload.player_id)
+    too_much(f"recovery:{player_id}", 30)
+    return await asyncio.to_thread(recovery.status, player_id)
+
+
+@app.post("/recovery/issue")
+async def recovery_issue(payload: recovery.RecoveryIssue, request: Request):
+    player_id = resolve_player_id(request, payload.player_id)
+    too_much(f"recovery:{player_id}", 8)
+    return await asyncio.to_thread(recovery.issue, player_id, str(payload.companion_key))
+
+
+@app.post("/recovery/revoke")
+async def recovery_revoke(payload: SessionRequest, request: Request):
+    player_id = resolve_player_id(request, payload.player_id)
+    too_much(f"recovery:{player_id}", 8)
+    return await asyncio.to_thread(recovery.revoke, player_id)
+
+
+@app.post("/recovery/restore")
+async def recovery_restore(payload: recovery.RecoveryRestore, request: Request):
+    """Switch this browser onto the identity bound to a recovery code.
+
+    Restore is keyed on client IP so guessing cannot be dodged by minting a fresh
+    anonymous session. Failures use one generic message.
+    """
+    client_ip = request.client.host if request.client else "unknown"
+    too_much(f"recovery-restore:{client_ip}", 8)
+    try:
+        restored = await asyncio.to_thread(recovery.restore, payload.code)
+    except recovery.RecoveryDenied as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    token, expires_at = issue(restored["player_id"])
+    return {**restored, "token": token, "expires_at": expires_at}
 
 
 @app.post("/socrates/opening")

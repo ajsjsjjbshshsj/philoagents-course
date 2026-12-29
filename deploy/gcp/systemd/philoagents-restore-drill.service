@@ -1,0 +1,12 @@
+[Unit]
+Description=PhiloAgents backup restore drill
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/philoagents
+Nice=10
+# Restores into a temporary directory and a throwaway MongoDB database name.
+# Never point this at the live philoagents database or ledger/daily.sqlite.
+ExecStart=/bin/sh -c 'archive=$(ls -1t /var/backups/philoagents/philoagents-backup-*.tar.gz | head -n1); /usr/bin/python3 /opt/philoagents/restore_drill.py "$archive" --compose-dir /opt/philoagents --production-ledger /opt/philoagents/ledger/daily.sqlite'

@@ -7,3 +7,5 @@ ledger/
 site/
 releases/
 *.tar.gz
+backups/
+*.tar.gz.sha256

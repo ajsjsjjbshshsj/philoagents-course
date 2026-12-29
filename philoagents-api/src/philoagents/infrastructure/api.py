@@ -204,21 +204,23 @@ async def create_session(payload: SessionRequest, request: Request):
 @app.post("/recovery/status")
 async def recovery_status(payload: SessionRequest, request: Request):
     player_id = resolve_player_id(request, payload.player_id)
-    too_much(f"recovery:{player_id}", 30)
+    # Opening the panel always reads status. Keep that read on its own, looser
+    # budget so a few refreshes cannot exhaust issue/revoke.
+    too_much(f"recovery-status:{player_id}", 60)
     return await asyncio.to_thread(recovery.status, player_id)
 
 
 @app.post("/recovery/issue")
 async def recovery_issue(payload: recovery.RecoveryIssue, request: Request):
     player_id = resolve_player_id(request, payload.player_id)
-    too_much(f"recovery:{player_id}", 8)
+    too_much(f"recovery-write:{player_id}", 8)
     return await asyncio.to_thread(recovery.issue, player_id, str(payload.companion_key))
 
 
 @app.post("/recovery/revoke")
 async def recovery_revoke(payload: SessionRequest, request: Request):
     player_id = resolve_player_id(request, payload.player_id)
-    too_much(f"recovery:{player_id}", 8)
+    too_much(f"recovery-write:{player_id}", 8)
     return await asyncio.to_thread(recovery.revoke, player_id)
 
 

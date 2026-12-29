@@ -1,5 +1,6 @@
 import ApiService from '../services/ApiService';
 import { getCompanionKey } from '../companionKey.js';
+import { markLocalProgress, notebookHasSavedProgress } from '../services/recovery.js';
 
 const topics = [
   '你有没有为坚持自己的看法，付出过什么代价？',
@@ -125,6 +126,7 @@ export class Notebook {
       });
       if (ticket !== this.version) return;
       if (!this.doc || doc.revision >= this.doc.revision) this.doc = doc;
+      if (notebookHasSavedProgress(this.doc)) markLocalProgress();
       if (doc.pending || ['clear', 'skip'].includes(data.action)) this.offer = null;
       this.reset();
       this.render();
@@ -146,6 +148,7 @@ export class Notebook {
     this.offer = question_offer;
     this.offerSource = question_source;
     this.doc = companion;
+    if (notebookHasSavedProgress(this.doc) || question_offer) markLocalProgress();
     this.find('[role=status]').textContent = '';
     this.render();
   }

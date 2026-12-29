@@ -2,7 +2,7 @@
 
 适用于单台 2 核 4 GB Ubuntu 24.04 VM。Caddy 同域提供 3D 默认入口、2D 静态页面、HTTP 和 WebSocket。API 单进程上限 1500 MiB，MongoDB 1100 MiB，Caddy 160 MiB。发布期间临时并行两套 API，先检查内存和可用磁盘。
 
-**已有试玩服务器**请直接阅读[发布与回退](RELEASE.md)。不要在已有服务器上执行初始化、覆盖 .env、清空数据卷或重新导入资料。统计采集和生产发布默认关闭。查看[试玩指标与预算](TRIAL.md)。
+**已有试玩服务器**请直接阅读[发布与回退](RELEASE.md)。不要在已有服务器上执行初始化、覆盖 .env、清空数据卷或重新导入资料。统计采集和生产发布默认关闭。查看[试玩指标与预算](TRIAL.md)。`Caddyfile` 若新增 API 转发路径，完整发布会原位更新 `/opt/philoagents/Caddyfile` 并 reload；只改反代时按 [RELEASE.md 的 Caddyfile 说明](RELEASE.md#caddyfile-新增转发路由) 在现网文件上补路径，不要用仓库模板覆盖蓝绿配置。
 
 ## 开发与生产切换
 

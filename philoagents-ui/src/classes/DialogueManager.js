@@ -1,5 +1,6 @@
 import { classify, deliver } from '../services/turnDelivery.js';
 import { getPlayerId } from '../playerId.js';
+import { markLocalProgress } from '../services/recovery.js';
 import { Notebook } from './Notebook';
 import { track } from '../services/trialEvents.js';
 import { createHistoryPanel } from '../chatHistory';
@@ -255,6 +256,7 @@ class DialogueManager {
       unresolved = kind === 'unknown' || kind === 'pending';
       if (kind === 'saved') {
         if (draft === turn.message) draft = '';
+        markLocalProgress();
         track('reply', npc.id, result.recovered ? undefined : firstMs);
         show(result.response);
         if (result.recovered && this.book?.key) this.book.load();
@@ -374,6 +376,7 @@ class DialogueManager {
       try {
         const turn = await ApiService.openPortrait(philosopher.id);
         if (id !== this.dialogueId) return;
+        markLocalProgress();
         track('opened', philosopher.id);
         showOpening(this.portrait, turn, message => this.submitMessage(message));
         this.enableInput(draft?.player === getPlayerId() ? draft.text : '');
@@ -384,6 +387,7 @@ class DialogueManager {
     }
     this.isTyping = true;
     this.currentMessage = '';
+    markLocalProgress();
 
     this.stopCursorBlink();
     this.dialogueBox.show('请输入内容，按回车发送', true);

@@ -47,6 +47,24 @@ sudo cp previous.yaml compose.yaml
 
 每次保留先前配置，旧静态目录和镜像不自动删除。低于 2 GiB 可用空间时拒绝发布。定期检查磁盘，只清理确认不再使用的历史版本。不要在试玩服执行 smoke.py 或全局清卷操作。
 
+## Caddyfile 新增转发路由
+
+正式发布会读取本次制品里的 `Caddyfile`，按当前蓝绿上游和静态目录渲染后，**原位写入** `/opt/philoagents/Caddyfile`（保持 bind-mount 的 inode），再执行 `caddy reload`。`release.py` 不会重建 Caddy 容器，也不会改 `.env`、数据库或账本。因此只要走完整发布，仓库里新增的 `/recovery/*` 等 API 路径会随发布生效。
+
+若只修正反代白名单、暂不发整包，须在目标主机经授权后手工同步，且**不要**把仓库模板直接覆盖到现网文件：模板仍写着 `reverse_proxy api:8000` 和 `root * /srv`，现网文件则是当前的 `blue`/`green` 与 `/srv/releases/<id>`。
+
+```bash
+cd /opt/philoagents
+# 先备份，再只改现网文件里的 @api path 一行，补上缺失路径，例如 /recovery/*
+sudo cp Caddyfile Caddyfile.bak
+sudoedit Caddyfile
+# 原位保存，不要 mv 换 inode
+sudo docker compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+校验失败时用 `Caddyfile.bak` 原位写回并重新 reload。改完后用浏览器或 `curl` 确认 `POST /recovery/status` 不再落到静态文件 404，并复查 `/health`、两个入口和 WebSocket。
+
 ## 本地验证
 
 在仓库根目录运行以下命令。测试使用随机 Compose 项目、无宿主机端口、隔离网络、模拟凭据与合成索引。结束时只清理测试项目。`python -m unittest discover -s deploy/gcp` 同时覆盖发布事务、备份打包、SQLite 热备、SHA256 校验、保留策略和试恢复，不需要 GCP 或真实数据库。

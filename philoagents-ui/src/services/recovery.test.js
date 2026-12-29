@@ -4,13 +4,19 @@ import { webcrypto } from 'node:crypto';
 import {
   OVERWRITE_NOTICE,
   PRIVACY_NOTICE,
+  PROGRESS_KEY,
   applyRestoredIdentity,
   formatRecoveryCode,
   hasLocalProgress,
   issueRecoveryCode,
+  markLocalProgress,
+  notebookHasSavedProgress,
   normalizeRecoveryCode,
+  recoveryButtons,
+  recoveryInputError,
   restoreRecoveryCode,
   shouldConfirmOverwrite,
+  snapshotIdentity,
 } from './recovery.js';
 import { getCompanionKey } from '../companionKey.js';
 import { getPlayerId } from '../playerId.js';
@@ -33,18 +39,47 @@ test('recovery codes normalize, format, and keep privacy copy', () => {
   assert.match(OVERWRITE_NOTICE, /覆盖本机身份/);
 });
 
-test('local progress asks before overwrite and restore rewrites identity', () => {
+test('blank auto identity does not count as local progress', () => {
   const empty = memoryStorage();
   assert.equal(hasLocalProgress(empty), false);
   assert.equal(shouldConfirmOverwrite(empty), false);
 
+  const blank = memoryStorage({
+    philoagents_player_id: 'auto-player',
+    philoagents_notebook_v1: 'auto-notebook',
+    philoagents_session: '{"token":"auto"}',
+  });
+  assert.equal(hasLocalProgress(blank), false);
+  assert.equal(shouldConfirmOverwrite(blank), false);
+});
+
+test('saved progress or a previous visit asks before overwrite', () => {
   const storage = memoryStorage({
     philoagents_player_id: 'old-player',
     philoagents_notebook_v1: 'old-key',
     philoagents_session: '{"token":"old"}',
   });
+  markLocalProgress(storage);
+  assert.equal(storage.getItem(PROGRESS_KEY), '1');
   assert.equal(shouldConfirmOverwrite(storage), true);
 
+  const returning = memoryStorage({
+    philoagents_player_id: 'visited-player',
+  });
+  assert.equal(
+    shouldConfirmOverwrite(returning, snapshotIdentity(returning)),
+    true,
+  );
+  assert.equal(notebookHasSavedProgress({ notes: [{ text: '记住这一问' }] }), true);
+  assert.equal(notebookHasSavedProgress({ notes: [], rapport: { points: 0 } }), false);
+});
+
+test('restore rewrites identity after a confirmed overwrite', () => {
+  const storage = memoryStorage({
+    philoagents_player_id: 'old-player',
+    philoagents_notebook_v1: 'old-key',
+    philoagents_session: '{"token":"old"}',
+  });
   const previous = globalThis.localStorage;
   globalThis.localStorage = storage;
   try {
@@ -57,9 +92,39 @@ test('local progress asks before overwrite and restore rewrites identity', () =>
     assert.equal(getPlayerId(), 'restored-player');
     assert.equal(getCompanionKey(), '11111111-1111-4111-8111-111111111111');
     assert.equal(JSON.parse(storage.getItem('philoagents_session')).token, 'new-token');
+    assert.equal(storage.getItem(PROGRESS_KEY), '1');
   } finally {
     globalThis.localStorage = previous;
   }
+});
+
+test('empty or malformed recovery codes fail before overwrite confirm', () => {
+  assert.equal(recoveryInputError(''), '请输入恢复码。');
+  assert.equal(recoveryInputError('   '), '请输入恢复码。');
+  assert.equal(recoveryInputError('not-a-code'), '恢复码格式不正确。');
+  assert.equal(recoveryInputError('!!!!-!!!!-!!!!-!!!!-!!!!-!!!!-!!!!-!!!!'), '恢复码格式不正确。');
+  assert.equal(recoveryInputError('ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345-6789'), '');
+});
+
+test('issued recovery codes hide the generate button', () => {
+  assert.deepEqual(recoveryButtons({ hasCode: false, showingCode: false }), {
+    issue: true,
+    copy: false,
+    rotate: false,
+    revoke: false,
+  });
+  assert.deepEqual(recoveryButtons({ hasCode: true, showingCode: false }), {
+    issue: false,
+    copy: false,
+    rotate: true,
+    revoke: true,
+  });
+  assert.deepEqual(recoveryButtons({ hasCode: true, showingCode: true }), {
+    issue: false,
+    copy: true,
+    rotate: true,
+    revoke: true,
+  });
 });
 
 test('issue and restore talk to the recovery endpoints', async (t) => {
@@ -98,6 +163,7 @@ test('issue and restore talk to the recovery endpoints', async (t) => {
 
   const issued = await issueRecoveryCode();
   assert.equal(issued.code, 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345-6789');
+  assert.equal(storage.getItem(PROGRESS_KEY), '1');
   const restored = await restoreRecoveryCode(issued.code);
   applyRestoredIdentity(restored, storage);
   assert.equal(getPlayerId(), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');

@@ -14,7 +14,7 @@
 
 ## 仅在新机器上准备
 
-1. 在本目录复制 .env.example 为 .env。分别填写同域的 API_DOMAIN 和 GAME_ORIGIN，如 game.example.com 和 https://game.example.com。使用两个独立的随机十六进制数据库密码。复制 backend.env.example 为 backend.env，替换其中的 DB_PASSWORD 为 .env 中的 APP_DB_PASSWORD，再独立生成 SESSION_SECRET 并填写两家模型密钥。后端文件只挂载给 API。不要将这两个文件打进镜像或在日志打印展开的配置。
+1. 在本目录复制 .env.example 为 .env。分别填写同域的 API_DOMAIN 和 GAME_ORIGIN，如 game.example.com 和 https://game.example.com。使用两个独立的随机十六进制数据库密码。复制 backend.env.example 为 backend.env，替换其中的 DB_PASSWORD 为 .env 中的 APP_DB_PASSWORD，再独立生成 SESSION_SECRET 并填写两家模型密钥。后端文件只挂载给 API。不要将这两个文件打进镜像或在日志打印展开的配置。游客仍可不登录直接进入柱廊。若要开放注册验证码，再按下面的邮件与短信说明填写可选项；不配时保持 disabled，不影响启动和健康检查。
 2. 在 Linux 上准备持久化目录。只在新机初始化空账本。保留目录的写权限以便 SQLite 创建事务日志。已有账本迁移需连同数据库另行备份。
 3. 本地前端运行 npm ci 与 npm run build-nolog，将 dist 内容放入 site/。生产前端保持 PHILOAGENTS_API_URL 未设置，使用当前 HTTPS 域名。Caddy 公开 TCP 80 和 443，8000 和 27017 不映射到主机。管理访问独立限制。
 
@@ -24,6 +24,14 @@ sudo chown 10001:10001 backend.env
 sudo install -d -m 700 -o 10001 -g 10001 ledger
 mkdir -p site
 ```
+
+## 可选：账号邮件与短信
+
+登录页为 `/login.html`，接口前缀 `/auth/*`，须包含在 Caddy `@api` 白名单中。密码以 Argon2id 保存，会话令牌只存哈希，浏览器通过 HttpOnly Cookie 保持登录。验证码不会出现在 HTTP 响应里。
+
+- `EMAIL_MODE`：默认 `disabled`，发信失败关闭。本地开发可设 `console`，验证码只打印到 API 标准输出。生产使用 `smtp`，并填写 `SMTP_HOST`、`SMTP_PORT`（465 走 SSL，其余端口先 STARTTLS）、`SMTP_FROM`，如需认证再填 `SMTP_USERNAME` 与 `SMTP_PASSWORD`。
+- `SMS_MODE`：默认 `disabled`。本地开发可设 `console`。对接短信网关时设 `webhook`，填写 `SMS_WEBHOOK_URL`，可选 `SMS_WEBHOOK_TOKEN`。网关接收 JSON：`phone`、`purpose`、`code`、`message`。
+- 不配置上述发送通道时，现有部署仍可启动，健康检查不受影响；注册、找回和绑定会提示验证码发送暂不可用。不要把 SMTP 或短信密钥写进仓库、镜像或日志。
 
 ## 仅校验文件
 

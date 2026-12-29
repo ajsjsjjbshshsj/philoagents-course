@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     # Comma separated, and it must list the origin the UI is actually served from: compose
     # publishes it on 8088, `npm run dev` on 8080. "*" is only valid without credentials.
     CORS_ORIGINS: str = (
-        "http://localhost:8080,http://localhost:8088,http://127.0.0.1:8088"
+        "http://localhost:8080,http://127.0.0.1:8080,http://localhost:8088,http://127.0.0.1:8088"
     )
     MAX_MESSAGE_CHARS: int = 2000
     RATE_LIMIT_MAX_MESSAGES: int = 20
@@ -55,6 +55,21 @@ class Settings(BaseSettings):
     # it stops nobody. Set this before publishing the game anywhere reachable.
     SESSION_SECRET: str = ""
     SESSION_TTL_SECONDS: int = 12 * 3600
+
+    # --- Optional player accounts ---
+    # Guest play stays available. Email/SMS default to disabled (fail-closed) so an
+    # unconfigured deployment still starts; console is for local development only.
+    AUTH_SESSION_TTL_SECONDS: int = 7 * 24 * 3600
+    AUTH_COOKIE_NAME: str = "philo_account"
+    EMAIL_MODE: str = "disabled"
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMS_MODE: str = "disabled"
+    SMS_WEBHOOK_URL: str = ""
+    SMS_WEBHOOK_TOKEN: str = ""
 
     # --- Comet ML & Opik Configuration ---
     COMET_API_KEY: str | None = Field(

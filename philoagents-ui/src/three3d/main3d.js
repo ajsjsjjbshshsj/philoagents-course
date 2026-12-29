@@ -11,6 +11,7 @@ import { createBillboard } from './socratesBillboard';
 import { buildWorld, DAY, DUSK } from './scene';
 import DialogueManager from '../classes/DialogueManager';
 import { mountRecoveryPanel } from './recoveryPanel';
+import { syncLoggedInProgress } from '../services/auth.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -186,6 +187,8 @@ function openDialogue(p) {
 }
 
 $('approach').addEventListener('click', () => goTalk(socrates.data));
+
+const accountReady = syncLoggedInProgress().catch(() => null);
 
 const recoveryPanel = mountRecoveryPanel();
 $('recovery-open').onclick = () => {
@@ -480,7 +483,8 @@ function tryLandscapeFullscreen() {
 }
 
 const statsConsent = offerTrialStats($('start-btn'));
-function startRoam() {
+async function startRoam() {
+  await accountReady;
   if (statsConsent?.checked) beginVisit(isTouch);
   started = true;
   tryLandscapeFullscreen();

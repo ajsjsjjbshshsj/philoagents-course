@@ -139,9 +139,10 @@ def test_ws_and_history_exclude_private_deltas(monkeypatch):
         yield None, {"messages": [HumanMessage(content="你好")]}
 
     async def events(**kwargs):
+        yield "messages", (AIMessageChunk(content="【对白】PRIVATE"), {"langgraph_node": "conversation_node"})
         for content in ["", "【对白】你好", [{"type": "reasoning", "text": "PRIVATE"}], "。<calm>"]:
             chunk = AIMessageChunk(content=content, additional_kwargs={"reasoning_content": "PRIVATE"})
-            yield "messages", (chunk, {"langgraph_node": "conversation_node"})
+            yield "messages", (chunk, {"langgraph_node": "conversation_node", "live_dialogue": True})
         yield "updates", {"conversation_node": {
             "messages": AIMessage(content="你好。"), "turn_index": 1, "emotion": "calm",
         }}
@@ -159,6 +160,6 @@ def test_ws_and_history_exclude_private_deltas(monkeypatch):
         frames = [ws.receive_json()]
         while frames[-1].get("streaming") is not False:
             frames.append(ws.receive_json())
-    assert "".join(f.get("chunk", "") for f in frames) == "你好。"
+    assert [f["chunk"] for f in frames if "chunk" in f] == ["你好", "。"]
     assert frames[-1]["response"] == docs[0]["assistant_message"] == "你好。"
     assert "PRIVATE" not in str((frames, docs))

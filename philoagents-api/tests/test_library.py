@@ -57,8 +57,14 @@ def test_fusion_rejects_title_only_deduplicates_and_preserves_dense_fallback():
     assert index.retrieve(" | lone", []) == []
 
 
-@pytest.mark.parametrize("plan", ["Work | private-search-token", "malformed", None])
-def test_bounded_search_never_leaks_to_stream_prompt_or_memory(monkeypatch, plan):
+@pytest.mark.parametrize("question,plan", [
+    ("请给出例子的出处。", "Work | private-search-token"),
+    ("请给出例子的出处。", "malformed"),
+    ("请给出例子的出处。", None),
+    # A first-turn definition may require evidence even with no explicit request for a source.
+    ("什么是正义？", "【对白】Work | private-search-token"),
+])
+def test_bounded_search_never_leaks_to_stream_prompt_or_memory(monkeypatch, question, plan):
     searches = []
     planner = FakeListChatModel(responses=[plan or ""])
     answer = FakeListChatModel(responses=[
@@ -89,7 +95,7 @@ def test_bounded_search_never_leaks_to_stream_prompt_or_memory(monkeypatch, plan
     monkeypatch.setattr(service, "_graph", graph)
 
     async def exercise():
-        args = ("请给出例子的出处。", "plato", "Plato", "", "", "")
+        args = (question, "plato", "Plato", "", "", "")
         with collect("plato") as evidence:
             assert [s async for s in service.get_streaming_response(*args)] == ["试着从两个角度看。"]
             assert evidence.model_calls == 2

@@ -83,9 +83,10 @@ def test_chinese_query_only_uses_this_speakers_english_text(monkeypatch):
     monkeypatch.setattr(english, "encode", encoder)
     query = "为什么我工作时感觉自己像机器的零件？"
     assert not english.context("socrates", query)
-    for message in ("你好！", "你刚才说什么？", "刚才那句没听懂", "下次再聊吧"):
+    for message in ("你好！", "你好，你是谁？", "你是谁？", "你刚才说什么？", "刚才那句没听懂", "下次再聊吧"):
         assert not english.context("marx", message)
     encoder.assert_not_called()
+    assert not english._SMALL_TALK.fullmatch("你好，你是谁的老师？")
     text = english.context("marx", query)
     encoder.assert_called_once_with([query])
     assert "Labour" in text and "Not relevant" not in text

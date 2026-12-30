@@ -35,11 +35,11 @@ class ApiService {
     return this.request('/companions/' + encodeURIComponent(id), 'POST', { ...data, companion_key: key });
   }
 
-  async sendMessage(philosopher, message, companion_key, request_id) {
+  async sendMessage(philosopher, message, companion_key, request_id, debate) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 50000);
     try {
-      return await this.request('/chat', 'POST', { message, companion_key, request_id,
+      return await this.request('/chat', 'POST', { message, companion_key, request_id, debate,
         philosopher_id: philosopher.id }, false, controller.signal);
     } finally {
       clearTimeout(timeout);

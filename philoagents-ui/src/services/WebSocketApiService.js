@@ -8,7 +8,7 @@ class WebSocketApiService {
     this.cancel = null;
   }
 
-  sendMessage(philosopher, message, onChunk, companion_key, request_id) {
+  sendMessage(philosopher, message, onChunk, companion_key, request_id, debate) {
     this.disconnect();
     return new Promise((resolve, reject) => {
       let socket;
@@ -32,7 +32,7 @@ class WebSocketApiService {
         socket.onopen = () => {
           if (done) return;
           socket.send(frame);
-          socket.send(JSON.stringify({ message, companion_key, request_id, philosopher_id: philosopher.id }));
+          socket.send(JSON.stringify({ message, companion_key, request_id, debate, philosopher_id: philosopher.id }));
           sent = true;
           clearTimeout(timeout);
           timeout = setTimeout(() => finish(null, 'Reply timeout'), 120000);

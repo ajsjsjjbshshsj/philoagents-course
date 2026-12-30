@@ -10,7 +10,7 @@ export function classify(result) {
 }
 
 export async function deliver(turn, onChunk, current, checkOnly = false, delays = [0, 800, 1800]) {
-  const { npc, message, key, request } = turn;
+  const { npc, message, key, request, debate } = turn;
   if (!checkOnly) {
     let result;
     // Sourced answers are buffered until validated. Reuse the HTTP connection
@@ -18,14 +18,14 @@ export async function deliver(turn, onChunk, current, checkOnly = false, delays 
     const buffered = /出处|原文|依据的作品|文献|《|which (?:book|work)|cite .*sources?/i.test(message);
     try {
       result = buffered
-        ? await api.sendMessage(npc, message, key, request)
-        : await socket.sendMessage(npc, message, onChunk, key, request);
+        ? await api.sendMessage(npc, message, key, request, debate)
+        : await socket.sendMessage(npc, message, onChunk, key, request, debate);
     } catch (error) {
       if (!current()) return;
       // Only a socket which never sent the turn may fall back to HTTP.
       if (!buffered && error.sent === false) {
         try {
-          result = await api.sendMessage(npc, message, key, request);
+          result = await api.sendMessage(npc, message, key, request, debate);
         } catch {
           // An HTTP response can also be lost after the server committed.
         }

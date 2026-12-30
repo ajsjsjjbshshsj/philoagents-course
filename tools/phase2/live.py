@@ -13,7 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
 ROOT = Path(__file__).resolve().parents[2]
-DIST = ROOT / "philoagents-ui/dist"
+DIST = Path(os.environ.get("PHASE2_PREVIEW_DIST", ROOT / "philoagents-ui/dist"))
 PORT = int(os.environ.get("PHASE2_LIVE_PORT", "18962"))
 ORIGIN = f"http://127.0.0.1:{PORT}"
 

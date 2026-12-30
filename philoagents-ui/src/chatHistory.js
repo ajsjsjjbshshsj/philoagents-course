@@ -1,6 +1,7 @@
 
 import ApiService from './services/ApiService';
 import { offerInscription } from './classes/InscriptionCard';
+import { debateLabel } from './classes/Debate.js';
 
 function appendSources(details, sources) {
     const seen = new Set();
@@ -171,6 +172,23 @@ export function createHistoryPanel(scene, portrait = null) {
                 || picker.value;
 
             for (const turn of turns) {
+                if (portrait && turn.debate) {
+                    const evidence = Object.values(turn.debate.evidence || {});
+                    const stage = document.createElement(evidence.length ? 'details' : 'small');
+                    stage.className = 'history-debate';
+                    const title = `柱廊交锋　${turn.debate.round} / 4　·　${debateLabel(turn.debate)}`;
+                    if (evidence.length) {
+                        const heading = document.createElement('summary');
+                        heading.textContent = title;
+                        stage.append(heading);
+                        for (const text of evidence) {
+                            const quote = document.createElement('p');
+                            quote.textContent = '「' + text + '」';
+                            stage.append(quote);
+                        }
+                    } else stage.textContent = title;
+                    messages.append(stage);
+                }
                 if (turn.user_message) addBubble('我', turn.user_message, true, turn);
                 addBubble(npcName, turn.assistant_message, false, turn);
                 if (portrait && turn.sources?.length) {

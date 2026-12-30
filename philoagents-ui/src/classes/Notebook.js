@@ -161,6 +161,7 @@ export class Notebook {
     if (this.input.value.trim() && !confirm('替换还没发送的内容？')) return;
     this.panel.close();
     this.input.value = text;
+    this.input.dispatchEvent(new Event('input'));
     this.input.focus();
   }
 

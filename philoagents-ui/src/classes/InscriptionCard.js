@@ -18,6 +18,16 @@ export function wrapText(text, measure, maxWidth, maxLines) {
       while (last.length && measure(last.join('') + '…') > maxWidth) last.pop();
       lines[i] = last.join('') + '…';
       break;
+    } else if (char !== '\n' && /[，。！？、；：”」』）》…]/u.test(char)) {
+      // Keep closing punctuation with its preceding glyph, including paired marks.
+      const glyphs = Array.from(lines[i]);
+      let split = glyphs.length - 1;
+      while (split > 0 && /[，。！？、；：”」』）》…]/u.test(glyphs[split])) split--;
+      const next = glyphs.slice(split).join('') + char;
+      if (split > 0 && measure(next) <= maxWidth) {
+        lines[i] = glyphs.slice(0, split).join('');
+        lines.push(next);
+      } else lines.push(char);
     } else {
       lines.push(char === '\n' ? '' : char);
     }
@@ -50,6 +60,15 @@ export async function drawCard(canvas, turn, hidePlayer) {
   ctx.fillStyle = '#fff2d9';
   ctx.font = '27px Georgia, serif';
   ctx.fillText('P H I L O A G E N T S', 80, 104);
+  if (turn.cardHeading) {
+    ctx.save();
+    ctx.textAlign = 'right';
+    ctx.font = '38px ' + serif;
+    ctx.shadowColor = '#211608';
+    ctx.shadowBlur = 12;
+    ctx.fillText(turn.cardHeading, 996, 106, 550);
+    ctx.restore();
+  }
 
   const measure = line => ctx.measureText(line).width;
   const user = hidePlayer ? '' : (turn.user_message || '');
@@ -81,7 +100,8 @@ export async function drawCard(canvas, turn, hidePlayer) {
   ctx.textAlign = 'right';
   ctx.font = '26px ' + serif;
   const index = turn.turn_index;
-  ctx.fillText(index ? '第 ' + index + ' 轮交谈' : turn.kind === 'opening' ? '初见' : '交谈片段', 996, 1360);
+  const label = index ? '第 ' + index + ' 轮交谈' : turn.kind === 'opening' ? '初见' : '交谈片段';
+  ctx.fillText(turn.cardFooter || label, 996, 1360, 466);
 }
 
 export function offerInscription(turn) {

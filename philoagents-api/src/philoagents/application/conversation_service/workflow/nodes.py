@@ -22,6 +22,8 @@ from philoagents.application.rag import reranker
 from philoagents.application.rag.english import can_expand, context, direct_context, prefetch, subject_query
 from philoagents.domain.readings import UnsupportedAnswer, check_reading, reading_for, source_guidance
 from philoagents.config import settings
+from philoagents.domain import debate
+from philoagents.domain.daily import daily_directive
 from philoagents.infrastructure import companions
 from philoagents.domain.cast import GUESTS, PORTRAITS
 from philoagents.domain.dialogue_style import (
@@ -91,6 +93,7 @@ def get_retriever_node() -> ToolNode:
 
 
 async def conversation_node(state: PhilosopherState, config: RunnableConfig):
+    match = debate.current()
     summary = state.get("summary", "")
     messages = state["messages"]
     latest = next((m for m in reversed(messages) if isinstance(m, HumanMessage)), None)
@@ -139,6 +142,8 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             facts = f"{facts}\n\n【核对要点】{note.reference}\n{note.summary}".strip()
     structured = bool(portrait and isinstance(messages[-1], HumanMessage) and
                       (source_question or planned) and facts)
+    closing = bool(match and match.final and not (source_question or planned))
+    counterexample = bool(match and match.number == 2 and not (source_question or planned))
     if structured:
         passages = facts.strip().split("\n\n")
         facts = "\n\n".join(f"[{i}] {part}" for i, part in enumerate(passages, 1))
@@ -149,6 +154,10 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         conversation_chain = get_philosopher_response_chain(with_tools=False)
     elif structured:
         conversation_chain = get_philosopher_response_chain(for_sources=True, structured=True)
+    elif match and not (source_question or planned):
+        conversation_chain = get_philosopher_response_chain(
+            debate_mode=True, closing=closing, challenge=counterexample
+        )
     else:
         conversation_chain = get_philosopher_response_chain()
     if portrait:
@@ -156,7 +165,22 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
 
     directives = turn_directive(state)
     identity = (config or {}).get("configurable", {}).get("companion_id")
-    if source_question and standalone_source_question(latest.content):
+    if match:
+        # Reconstruct this exchange from verified turns even after graph summarization.
+        # Keep the player's words at user privilege, with no unrelated opening or notes.
+        start = next(i for i, m in enumerate(messages) if m is latest)
+        messages = match.messages(latest) + messages[start + 1:]
+        summary = ""
+        directives = []
+    elif (speaker in PORTRAITS and latest is not None and latest.content.startswith("今日一问「")
+          and not (source_question or planned or reviewed)):
+        # Only the prompt copy is scoped. Keep the editable scenario and position
+        # at user privilege and avoid borrowing personal details from earlier chats.
+        start = next(i for i, m in enumerate(messages) if m is latest)
+        messages = messages[start:]
+        summary = ""
+        directives = [SystemMessage(content=daily_directive(speaker))]
+    elif source_question and standalone_source_question(latest.content):
         # Keep the stored conversation intact. Opening questions, personal
         # notes and prior role-play can otherwise steer the factual answer.
         messages = messages[next(i for i, m in enumerate(messages) if m is latest):]
@@ -193,15 +217,18 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         )))
     # A broad definition question may take the normal dialogue path after turn one.
     # Never opt search plans, checked readings, source drafts or revisions into streaming.
-    live = (portrait and latest is not None and not (planned or reviewed or wants_source)
+    live = (portrait and latest is not None and not (planned or reviewed or wants_source or closing or counterexample)
             and "《" not in latest.content)
-    if live:
+    if live and not match:
         # Do not rely on the model copying a past frame. Topic switches remove history.
         directives.append(SystemMessage(content=(
             "输出格式示例：\n【对白】让我想想。\n<thinking>\n"
             "每次必须以【对白】开头，紧接本轮台词，末尾另起一行写表情标签。"
         )))
     inputs = {
+        "debate_task": (match.directive + (debate.ANGLES.get(speaker, "") if match.number <= 2 else "")
+                        if match else ""),
+        "closing": closing,
         "messages": messages,
         "turn_directive": directives,
         "philosopher_context": facts,
@@ -217,6 +244,10 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     phase = "answer" if planned else ("initial" if can_revise else "after_tool")
     while True:
         seconds = FIRST_REPLY_SECONDS if phase in {"initial", "answer"} else FOLLOWUP_SECONDS
+        # The strong model sometimes needs more than the Flash timeout. Preserve
+        # the outer 35s deadline and the existing limit on model attempts.
+        if match and live and phase == "initial":
+            seconds = 25
         with measure("model", phase=phase) as evidence:
             async with asyncio.timeout(seconds if portrait else None):
                 call_config = (merge_configs(config, {"metadata": {"live_dialogue": True}})
@@ -266,6 +297,22 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                 continue
             if evidence:
                 evidence.decision = {"status": "answered", "source": source, **proof}
+        elif closing or counterexample:
+            try:
+                parse = match.parse_final if closing else match.parse_counterexample
+                body, emotion = parse(response.content)
+            except ValueError:
+                if evidence is not None:
+                    evidence.attempts[-1].update(status="rejected", reason="debate_format")
+                if not can_revise:
+                    raise
+                can_revise = False
+                phase = "revision"
+                inputs["debate_task"] += (
+                    "按要求输出 JSON。序号无依据填整数0，reply 只写台词。" if closing else
+                    "重写。只给 JSON，condition 陈述具体损失，question 只写一个短问题。"
+                )
+                continue
         else:
             body, emotion = visible_reply(response.content)
             if (source_question or planned) and body.strip(" 。！\n") == "资料不足":
@@ -286,7 +333,7 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                 raise
             can_revise = False
             phase = "revision"
-            if not structured:
+            if not structured and not closing and not counterexample:
                 conversation_chain = get_philosopher_response_chain(for_sources=True)
             correction = SystemMessage(content=(
                 "重新独立回答本轮原问题。上次草稿的问题：" + str(error)

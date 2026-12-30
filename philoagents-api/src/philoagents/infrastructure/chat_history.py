@@ -64,6 +64,7 @@ def save_turn(
         turn_index: int | None = None,
         sources: list[dict] | None = None,
         timing: dict | None = None,
+        debate: dict | None = None,
         receipt=None,
 ) -> bool:
     """保存一轮完整的玩家与 NPC 对话。"""
@@ -83,6 +84,8 @@ def save_turn(
         if turn_index is not None:
             document["turn_index"] = turn_index
     if receipt:
+        if debate:
+            document["debate"] = debate
         if timing:
             document["timing"] = timing
         return receipt.finish({**document, "state": "saved"})
@@ -111,6 +114,9 @@ def get_turns(
                 "emotion": 1,
                 "kind": 1,
                 "turn_index": 1,
+                "debate.round": 1,
+                "debate.evidence": 1,
+                "debate.verdict": 1,
                 "sources": 1,
                 "created_at": 1,
             },

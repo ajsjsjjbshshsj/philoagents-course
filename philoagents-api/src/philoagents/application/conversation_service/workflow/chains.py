@@ -12,7 +12,7 @@ from philoagents.domain.prompts import (
 )
 
 
-def get_chat_model(temperature: float = 0.7) -> ChatOpenAI:
+def get_chat_model(temperature: float = 0.7, *, critical: bool = False) -> ChatOpenAI:
     if not settings.QWEN_API_KEY:
         raise RuntimeError("QWEN_API_KEY is not set. The philosopher cannot answer.")
 
@@ -20,13 +20,20 @@ def get_chat_model(temperature: float = 0.7) -> ChatOpenAI:
         **model_options(),
         api_key=settings.QWEN_API_KEY,
         base_url=settings.QWEN_BASE_URL,
-        **chat_parameters(),
+        **chat_parameters(critical=critical),
         temperature=temperature,
     )
 
 
-def get_philosopher_response_chain(*, with_tools: bool = True, for_sources: bool = False, structured=False):
-    model = get_chat_model()
+def get_philosopher_response_chain(*, with_tools: bool = True, for_sources: bool = False, structured=False,
+                                   debate_mode=False, closing=False, challenge=False):
+    model = get_chat_model(critical=True) if debate_mode else get_chat_model()
+    if debate_mode:
+        options = {"temperature": 0.2 if closing else 0.55}
+        if closing or challenge:
+            options["response_format"] = {"type": "json_object"}
+        prompt = get_philosopher_prompt(debate_mode=True).partial(closing=closing, challenge=challenge)
+        return prompt | model.bind(**options)
     if structured:
         return get_philosopher_prompt(structured=True) | model.bind(
             temperature=0.1, response_format={"type": "json_object"}

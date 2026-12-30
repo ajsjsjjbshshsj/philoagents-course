@@ -1,6 +1,6 @@
 # 第二阶段本地验证
 
-从仓库根目录运行。需要 Docker、Node、Chrome、装好 API 依赖的 Python 环境和已安装依赖的 UI。离线验证只使用回环地址，文末真实模型模式另需百炼 API。MongoDB 为临时容器，停止后数据丢失。请勿填写真实个人资料。
+从仓库根目录运行。需要 Docker、Node、Chrome、装好 API 依赖的 Python 环境和已安装依赖的 UI。离线验证只使用回环地址，文末真实模型模式另需对话模型 API。MongoDB 为临时容器，停止后数据丢失。请勿填写真实个人资料。
 
 ```powershell
 docker run --rm -d --name philo-phase2-local-test -p 127.0.0.1:27962:27017 --memory=700m mongo:7.0.48 mongod --wiredTigerCacheSizeGB 0.25
@@ -61,13 +61,14 @@ readings.py 中的编者导读按当前角色和主题选取，记录为带 summ
 
 ## 本机真实模型预览
 
-与模拟服务共用 18962 端口，一次只启动一个。沿用上面的前端构建和临时 MongoDB，数据库名为 phase2_live。运行下列命令前请确认已安装本地向量模型依赖、备有英文索引预览容器和 BGE-M3 缓存。示例路径对应本机的多个 Windows 工作树。其他环境需替换虚拟环境、模型缓存、配置文件和账本路径，账本请放在仓库以外。
+默认与模拟服务共用 18962 端口。需要两者同时运行时，启动真实预览前设置 `$env:PHASE2_LIVE_PORT='18963'`。沿用上面的前端构建和临时 MongoDB，数据库名为 phase2_live。运行下列命令前请确认已安装本地向量模型依赖、备有英文索引预览容器和 BGE-M3 缓存。示例路径对应本机的多个 Windows 工作树。其他环境需替换虚拟环境、模型缓存、配置文件和账本路径，账本请放在仓库以外。
 
 ```powershell
 docker start philo-english-preview
 $env:PYTHONPATH = (Resolve-Path philoagents-api/src)
 $env:PYTHONUTF8 = '1'
-$env:PHASE2_ENV = (Resolve-Path ../philoagents-course/philoagents-api/.env)
+$env:PHASE2_LIVE_PORT = '18963'
+$env:PHASE2_ENV = (Resolve-Path ../secrets/tokenhub/philoagents-api.env)
 $env:PHASE2_CACHE = (Resolve-Path ../philoagents-socrates-3d/philoagents-api/.knowledge-cache)
 $env:PHASE2_LEDGER = Join-Path (Resolve-Path ../.socrates-3d-checks) 'phase2-live.sqlite3'
 $py = (Resolve-Path ../philoagents-course/philoagents-api/.venv/Scripts/python.exe)
@@ -77,4 +78,21 @@ if ($LASTEXITCODE -eq 0) { & $py tools/phase2/live.py }
 
 copy_index.py 只从回环地址 37242 上的 socrates3d_preview 复制生效的英文文献、向量及清单到 27962，不接触旧对话。服务启动时用“德尔斐的神谕”预热本地检索。检查 /health 返回 local、12 和 ready，再打开 3D 入口，确认按钮显示“真实对话”。
 
-Qwen 通过百炼 API 调用，会收到模型上下文，包括相关文献、对话和允许引用的札记。仅使用测试资料。密钥从 PHASE2_ENV 指向的文件读取，前端不需要密钥。试玩服务单独使用本机 SQLite 账本，每个北京时间自然日按项目费率限制 1 元，未计入生产服务器账本。预览期间页面保持本机可用，结束请在终端按 Ctrl+C。离线脚本 check.cjs 会在付费预览页面拒绝执行。
+示例使用腾讯云 TokenHub，日常对话用 GLM-5.3-Flash，辩论用 GLM-5.3。受限文件沿用 QWEN_API_KEY、QWEN_BASE_URL、QWEN_MODEL 三个变量名。请同时填写同一服务商的密钥、地址和模型名。TokenHub 的地址为 `https://tokenhub.tencentmaas.com/v1`，日常模型为 `glm-5.3-flash`。模型会收到相关文献、对话和允许引用的札记。仅使用测试资料，前端不需要密钥。预览使用独立 SQLite 账本，每个北京时间自然日按项目费率限制 1 元。结束请在服务终端按 Ctrl+C。
+
+在另一终端用独立浏览器会话检查连续三轮对白。先按上文设置 NODE_PATH，确认 18963 是本机真实模型服务。这会消耗模型额度。
+
+```powershell
+$env:DIALOGUE_LIVE = '1'
+node tools/phase2/streaming.cjs
+```
+
+脚本记录从发送玩家消息到收到首段正文的毫秒数、WebSocket 正文段数和界面实际更新次数，再核对历史对白。未标记为公开对白的模型输出、需要核验的回答和辩论收尾仍等校验完成才显示。
+
+### 今日一问和柱廊交锋
+
+在运行服务和测试脚本的两个终端设置相同端口。`PHASE2_SANDBOX_PORT` 控制模拟服务，`PHASE2_LIVE_PORT` 控制真实模型服务。两个服务可用 `PHASE2_PREVIEW_DIST` 指向独立的前端构建目录。运行 `node tools/phase2/daily.cjs` 和 `node tools/phase2/debate.cjs` 默认使用本机模拟服务。模拟辩论会在第二轮主动断开 WebSocket，检查能否通过已保存的回执继续。
+
+显式设置 `DAILY_LIVE=1` 或 `DEBATE_LIVE=1` 后，对应测试会调用真实模型并消耗本机试玩额度。真实测试各用一个全新访客。设置 `DAILY_SCREEN` 和 `DEBATE_SCREEN` 后可在指定目录检查页面截图以及实际下载的立场卡和交锋卡。
+
+要在本机复查全部人物，请先按上文启动真实预览，再单独设置 `ROSTER_LIVE=1` 和 `PHASE2_LIVE_PORT`，运行 `node --experimental-default-type=module tools/phase2/roster.cjs`。每人新建独立访客，固定测试「三倍薪水」和四轮加班辩题。共 60 次发言，沿用本机日限额。可在命令末尾追加空格分隔的角色 ID 来复测部分人物。脚本验证成功保存、重复回答、情绪、回执链、反例和评议原文，仍需人工阅读人物口吻和论证是否贴题。

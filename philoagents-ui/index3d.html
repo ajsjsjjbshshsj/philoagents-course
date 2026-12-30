@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>哲学小镇 3D · PhiloAgents</title>
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./roundtable.css" />
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #141a2c;
@@ -274,6 +275,7 @@
         </div>
         <div id="toolbar">
             <button class="tool-btn" id="daily-open" type="button" aria-haspopup="dialog">今日一问</button>
+            <button class="tool-btn" id="roundtable-open" type="button" aria-haspopup="dialog">圆桌会</button>
             <button class="tool-btn" id="choose" type="button">寻找哲学家</button>
             <button class="tool-btn" id="recovery-open" type="button">找回</button>
             <a class="tool-btn" id="account-open" href="./login.html?next=/3d.html" style="text-decoration:none;">登录 / 账号</a>
@@ -298,6 +300,51 @@
     </nav>
 
 
+    <dialog id="roundtable" aria-labelledby="rt-title">
+        <header>
+            <h2 id="rt-title">柱廊圆桌</h2><span class="rt-mode"></span>
+            <button type="button" class="rt-close" aria-label="暂离圆桌">×</button>
+        </header>
+        <div class="rt-body">
+            <aside>
+                <div class="rt-seats"></div>
+                <p class="rt-hint">选择两到三位哲学家入席。</p>
+            </aside>
+            <section class="rt-main">
+                <form class="rt-start">
+                    <label for="rt-topic">今天，把哪件事摆上桌？</label>
+                    <textarea id="rt-topic" maxlength="240" rows="3" required>普通人该不该躺平？</textarea>
+                    <div class="rt-presets"><button type="button">今日一问</button><button type="button">换个话题</button></div>
+                    <p class="rt-divider">选一桌听听，也可以自由点选</p>
+                    <div class="rt-pairings"></div>
+                    <p class="rt-order"></p>
+                    <button class="rt-primary">请诸位开谈</button>
+                    <button type="button" class="rt-clear">重选席位</button>
+                </form>
+                <div class="rt-game" hidden>
+                    <h3></h3>
+                    <div class="rt-flow" role="log" aria-live="polite" tabindex="0"></div>
+                    <div class="rt-actions">
+                        <button type="button" class="rt-auto">再听一圈</button>
+                        <button type="button" class="rt-next">下一位</button>
+                        <button type="button" class="rt-end">收束议题</button>
+                    </div>
+                    <form class="rt-speak">
+                        <div><select aria-label="指定回应者"></select>
+                        <label><input type="checkbox"/>请他反驳</label></div>
+                        <div><input maxlength="240" required aria-label="我的发言" placeholder="说出你的看法…" autocomplete="off"/>
+                        <button class="rt-primary">插话</button></div>
+                    </form>
+                    <div class="rt-summary" hidden>
+                        <button type="button" class="rt-primary rt-compare">观点对照石板</button>
+                        <button type="button" class="rt-new">另开一桌</button>
+                        <button type="button" class="rt-review">回看交锋</button>
+                    </div>
+                </div>
+                <div role="status" class="rt-status"></div>
+            </section>
+        </div>
+    </dialog>
     <dialog id="daily" aria-labelledby="daily-title">
         <button type="button" id="daily-close" aria-label="合上今日一问">×</button>
         <div class="daily-spread">

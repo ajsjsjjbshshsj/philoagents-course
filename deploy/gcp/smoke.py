@@ -52,6 +52,7 @@ for speaker in PORTRAITS:
         "3d.html",
         "index.html",
         "style.css",
+        "roundtable.css",
         "three3d.bundle.min.js",
         "main.bundle.min.js",
     ):
@@ -163,12 +164,17 @@ def smoke(image):
                 """
 import httpx, uuid, sqlite3
 from philoagents.infrastructure.analytics import collection
+from philoagents.infrastructure import roundtables
 from philoagents.infrastructure.trial_budget import DB, day
 with httpx.Client(base_url='http://caddy',trust_env=False,timeout=10) as c:
     payload=dict(event_id=str(uuid.uuid4()), visit=str(uuid.uuid4()),device='touch',name='enter')
     assert c.post('/events',json=payload).status_code==401
+    assert c.post('/roundtable',json={}).status_code==401
     identity=c.post('/session',json={}).json()
     c.headers['Authorization']='Bearer '+identity['token']
+    assert c.post('/roundtable',json={}).json()==dict(room=None,pending=False,offline=False)
+    assert c.post('/roundtable',json=dict(action='next')).status_code==409
+    assert any(i.get('expireAfterSeconds')==0 for i in roundtables.collection().list_indexes())
     assert c.post('/events',json={**payload,'message':'private'}).status_code==422
     for _ in range(2):
         assert c.post('/events',json=payload).status_code==204

@@ -95,6 +95,10 @@ def simulated_model(temperature=0.7, *, critical=False):
 
 chains.get_chat_model = simulated_model
 
+from roundtable_preview import simulated  # noqa: E402
+
+app.state.simulated_table = simulated
+
 
 @app.get("/3d.html", response_class=HTMLResponse)
 def preview():

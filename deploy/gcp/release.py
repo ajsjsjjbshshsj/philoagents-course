@@ -136,6 +136,7 @@ def check_live(domain, site):
         "3d.html",
         "index.html",
         "style.css",
+        "roundtable.css",
         "three3d.bundle.min.js",
         "main.bundle.min.js",
     ):

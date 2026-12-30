@@ -7,6 +7,7 @@ import { createCinema } from './cinema';
 import { buildHall } from './hall';
 import { PHILOSOPHERS } from './philosophers';
 import { dailyBoard } from './dailyBoard.js';
+import { mountRoundtable } from './roundtable.js';
 import { setPortrait } from '../classes/SocratesPortrait';
 import { createBillboard } from './socratesBillboard';
 import { buildWorld, DAY, DUSK } from './scene';
@@ -205,7 +206,9 @@ recoveryPanel.dialog.addEventListener('close', () => {
 
 const directory = $('directory');
 const daily = $('daily');
-const browsing = () => directory.open || daily.open || recoveryPanel.isOpen;
+const roundtable = $('roundtable');
+const prepareRoundtable = mountRoundtable(roundtable);
+const browsing = () => directory.open || daily.open || roundtable.open || recoveryPanel.isOpen;
 const board = dailyBoard(daily, id => dialogue.hasUnfinishedTurn(id) || dialogue.debate.ongoing(id), goTalk);
 dialogue.onDailySaved = board.record;
 function browse(panel) {
@@ -218,9 +221,14 @@ function browse(panel) {
 }
 $('choose').onclick = () => browse(directory);
 $('daily-open').onclick = () => browse(daily);
+$('roundtable-open').onclick = () => {
+  if (active) return;
+  browse(roundtable);
+  prepareRoundtable();
+};
 $('daily-close').onclick = () => daily.close();
 $('directory-close').onclick = () => directory.close();
-daily.onclose = directory.onclose = () => {
+roundtable.onclose = daily.onclose = directory.onclose = () => {
   syncRendering();
   if (!active) canvas.focus({ preventScroll: true });
 };

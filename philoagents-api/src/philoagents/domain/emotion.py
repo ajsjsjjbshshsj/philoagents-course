@@ -14,8 +14,11 @@ def split_emotion(text: str) -> tuple[str, str]:
 
 
 DIALOGUE_START = "【对白】"
-_SPEAKER_LABEL = re.compile(r"^(?:对[白话][：:]|【对[白话]】[：:]?)\s*")
-_PARTIAL_LABELS = {"", "对", "对白", "对话", "【", "【对", "【对白", "【对话"}
+_ALTERNATE = ("【对话】",)
+# Only explicit public markers enable streaming. A malformed two-character
+# label on a short reply is removed after the unframed draft has passed validation.
+_SPEAKER_LABEL = re.compile(r"^(?:对[白话][：:]|【对[\u4e00-\u9fff]】[：:]?)\s*")
+_PARTIAL_LABEL = re.compile(r"对[白话]?|【(?:对[\u4e00-\u9fff]?)?")
 
 
 def _strip_label(text: str, *, framed: bool) -> str:
@@ -45,8 +48,8 @@ def public_text(content) -> str:
 def visible_reply(raw: str) -> tuple[str, str]:
     """Keep the same public content in the graph and on the wire."""
     _, marker, text = raw.rpartition(DIALOGUE_START)
-    if not marker and text.lstrip().startswith("【对话】"):
-        marker, text = "【对话】", text.lstrip()[len("【对话】"):]
+    if not marker and text.lstrip().startswith(_ALTERNATE):
+        marker, text = DIALOGUE_START, text.lstrip()[len(DIALOGUE_START):]
     # An unframed short line is still a valid fallback from a small model.
     # Reject unframed drafts rather than putting them in the next prompt.
     if not marker and (len(text) > 160 or text.count("\n") > 3 or "<think>" in text):
@@ -65,14 +68,14 @@ class DialogueStream:
         if self.started:
             return chunk
         self.prefix = (self.prefix + chunk).lstrip()
-        if self.prefix.startswith("【对话】"):
+        if self.prefix.startswith(_ALTERNATE):
             self.prefix = DIALOGUE_START + self.prefix[len(DIALOGUE_START):]
         if self.prefix.startswith(DIALOGUE_START):
             # Some models add a second "对白：" even after the protocol marker.
             # Wait for the colon before deciding whether "对白" is part of the line.
             body = self.prefix[len(DIALOGUE_START):].lstrip()
             visible = _strip_label(body, framed=True)
-            if body.lstrip("：:").lstrip() in _PARTIAL_LABELS or not visible:
+            if _PARTIAL_LABEL.fullmatch(body.lstrip("：:").lstrip()) or not visible:
                 self.prefix = DIALOGUE_START + body.rstrip()
                 return ""
             self.started = True

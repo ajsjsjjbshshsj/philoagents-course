@@ -121,6 +121,40 @@ def test_lost_frame_recovered_across_transports(api, turns, monkeypatch):
         assert other.json()["kind"] == "unsaved"
 
 
+def test_debate_links_only_saved_matching_turns(api, turns, monkeypatch):
+    from philoagents.domain import debate
+    client, msg, db = turns
+
+    async def invoke(**kwargs):
+        match = debate.current()
+        assert match.message == kwargs["messages"]
+        if match.final:
+            match.parse_final('{"loss":"我认了","answer":"照顾家人","reason":2,"counter":3,"scope":4,"reply":"我认了。"}')
+        return "我认了。", {"emotion": "thinking"}
+
+    monkeypatch.setattr(api, "get_response", invoke)
+    previous = None
+    for n, line in enumerate(["应该休息", "因为能恢复体力", "照顾家人也是工作", "仅限自己承担代价"], 1):
+        msg.update(message=line, request_id=str(uuid.uuid4()), debate={"previous": previous})
+        answer = client.post("/chat", json=msg).json()
+        assert answer["debate"]["round"] == n
+        if n == 4:
+            assert answer["debate"]["verdict"] == "persuaded"
+        recovered = client.post("/chat-history/socrates/receipt", json=msg).json()
+        assert recovered["debate"] == answer["debate"]
+        assert client.post("/chat", json=msg).json() == recovered
+        assert client.post("/chat", json={**msg, "debate": None}).status_code == 409
+        previous = msg["request_id"]
+        for override in ({"player_id": str(uuid.uuid4())}, {"philosopher_id": "plato"}):
+            body = {**msg, **override, "request_id": str(uuid.uuid4()), "debate": {"previous": previous}}
+            assert client.post("/chat", json=body).status_code == 409
+    msg.update(request_id=str(uuid.uuid4()), debate={"previous": previous})
+    assert client.post("/chat", json=msg).status_code == 409
+    assert client.post("/chat", json={**msg, "debate": {"round": 4}}).status_code == 422
+    assert len(db.rows) == 4
+    assert debate.current() is None
+
+
 def test_confirmation_fences_late_delivery_and_handles_pending(turns):
     from datetime import datetime, timezone
     from philoagents.infrastructure.turn_receipts import Receipt

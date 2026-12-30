@@ -6,6 +6,7 @@ import { frameBudget, frameFence, initialTier, profiles, ratioFor, renderLoop, s
 import { createCinema } from './cinema';
 import { buildHall } from './hall';
 import { PHILOSOPHERS } from './philosophers';
+import { dailyBoard } from './dailyBoard.js';
 import { setPortrait } from '../classes/SocratesPortrait';
 import { createBillboard } from './socratesBillboard';
 import { buildWorld, DAY, DUSK } from './scene';
@@ -169,7 +170,7 @@ const dialogue = new DialogueManager({
 });
 dialogue.initialize();
 
-function openDialogue(p) {
+function openDialogue(p, topic) {
   if (!p || active) return;
   active = p;
   // Keep one visible face. The plane still tracks the emotion behind the portrait.
@@ -183,7 +184,7 @@ function openDialogue(p) {
   if (document.pointerLockElement) document.exitPointerLock();
   syncRendering();
   document.body.classList.add('talking');
-  dialogue.startDialogue(p);
+  dialogue.startDialogue(p, topic);
 }
 
 $('approach').addEventListener('click', () => goTalk(socrates.data));
@@ -203,16 +204,23 @@ recoveryPanel.dialog.addEventListener('close', () => {
 });
 
 const directory = $('directory');
-$('choose').onclick = () => {
+const daily = $('daily');
+const browsing = () => directory.open || daily.open || recoveryPanel.isOpen;
+const board = dailyBoard(daily, id => dialogue.hasUnfinishedTurn(id) || dialogue.debate.ongoing(id), goTalk);
+dialogue.onDailySaved = board.record;
+function browse(panel) {
   if (active) return;
   autoWalk = null;
-  keys.clear();
-  joyEnd();
-  directory.showModal();
+  if (panel === daily) board.prepare();
+  panel.showModal();
+  panel.scrollTop = 0;
   syncRendering();
-};
+}
+$('choose').onclick = () => browse(directory);
+$('daily-open').onclick = () => browse(daily);
+$('daily-close').onclick = () => daily.close();
 $('directory-close').onclick = () => directory.close();
-directory.onclose = () => {
+daily.onclose = directory.onclose = () => {
   syncRendering();
   if (!active) canvas.focus({ preventScroll: true });
 };
@@ -236,20 +244,22 @@ for (const person of PHILOSOPHERS) {
   $('visitors').append(button);
 }
 
-function goTalk(p) {
+function goTalk(p, topic) {
   if (active) return;
   if (!started) startRoam();
-  if (lost) return openDialogue(p);
+  if (lost) return openDialogue(p, topic);
   if (overview) toggleOverview(false);
   const target = new THREE.Vector3(p.pos[0], 1.7, p.pos[1]);
   if (player.pos.distanceTo(target) <= 2.1) {
-    openDialogue(p);
+    openDialogue(p, topic);
     return;
   }
   const waypoints = routeTo(target);
   if (waypoints.length) {
     figures.get(p.id).preload();
-    autoWalk = { waypoints, philosopher: p };
+    autoWalk = { waypoints, philosopher: p, topic };
+  } else if (topic) {
+    openDialogue(p, topic);
   }
 }
 
@@ -339,13 +349,13 @@ function faceToward(point) {
 
 // ---------- 输入：键盘 / 拖动环视 / 点击人物 / 摇杆 ----------
 window.addEventListener('keydown', (e) => {
-  if (directory.open || recoveryPanel.isOpen) return;
+  if (browsing()) return;
   if (active) {
     if (e.key === 'Escape') dialogue.closeDialogue();
     return;
   }
   if (!started || e.target.closest?.('input,select')) return;
-  if (e.target.closest?.('button,a') && e.code === 'Space' && !nearest) return;
+  if (e.target.closest?.('button,a') && e.code === 'Space') return;
   keys.add(e.key.toLowerCase());
   if (!overview && nearest && (e.key.toLowerCase() === 'e' || e.code === 'Space')) {
     e.preventDefault();
@@ -571,7 +581,7 @@ function tick(time, dt, walkDt) {
     }
   });
 
-  if (started && !overview && !active && !directory.open && !recoveryPanel.isOpen) {
+  if (started && !overview && !active && !browsing()) {
     const forward = new THREE.Vector3(Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const right = new THREE.Vector3(Math.cos(player.yaw), 0, Math.sin(player.yaw));
     const move = new THREE.Vector3();
@@ -596,10 +606,10 @@ function tick(time, dt, walkDt) {
       if (dist < 0.14 && autoWalk.waypoints.length > 1) {
         autoWalk.waypoints.shift();
       } else if (dist < 0.14) {
-        const p = autoWalk.philosopher;
+        const { philosopher: p, topic } = autoWalk;
         autoWalk = null;
         faceToward(new THREE.Vector3(p.pos[0], 1.7, p.pos[1]));
-        openDialogue(p);
+        openDialogue(p, topic);
         return;
       } else {
         // 自动行走时镜头平滑转向行进方向
@@ -668,7 +678,7 @@ function tick(time, dt, walkDt) {
   if (overview) renderer.render(scene, camera);
   else cinema.draw(figures.get(subject.id).group.position);
   drawnFrames++;
-  const roaming = started && !active && !directory.open && !recoveryPanel.isOpen && !overview;
+  const roaming = started && !active && !browsing() && !overview;
   sampleFrame(roaming);
   if (quality.value === 'auto' && started && tier !== 'low') {
     const next = budget.sample(time, tier);
@@ -691,7 +701,7 @@ function syncRendering() {
   dragging = null;
   budget.reset();
   // A stopped WebGL loop cannot queue more GPU work behind DOM input.
-  const visible = !document.hidden && !lost && !active && !directory.open && !recoveryPanel.isOpen;
+  const visible = !document.hidden && !lost && !active && !browsing();
   if (visible && resizePending) resize();
   loop.setActive(visible);
 }

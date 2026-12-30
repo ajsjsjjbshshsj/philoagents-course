@@ -29,9 +29,9 @@ def request(**options):
     return httpx.Request("POST", b.TOKENHUB + "/chat/completions", json=data)
 
 
-def test_same_daily_ledger_includes_reasoning():
-    units = 8 * 20 + 28 * 10
-    hold = b.Hold(request())
+@pytest.mark.parametrize("model,units", [(b.FLASH, 8 * 20 + 28 * 10), (b.STRONG, 80 * 20 + 280 * 10)])
+def test_same_daily_ledger_includes_reasoning(model, units):
+    hold = b.Hold(request(model=model))
     hold.buf.extend(json.dumps({"usage": {
         "prompt_tokens": 20, "completion_tokens": 10,
         "completion_tokens_details": {"reasoning_tokens": 7},
@@ -40,7 +40,7 @@ def test_same_daily_ledger_includes_reasoning():
     with closing(sqlite3.connect(b.DB)) as conn:
         assert conn.execute("SELECT used FROM daily").fetchone()[0] == units
     assert b.change(b.day(), b.LIMIT - units)
-    assert not b.Hold(request()).accepted
+    assert not b.Hold(request(model=model)).accepted
     assert not b.embedding_allowed("BAAI/bge-m3")
 
 
@@ -93,6 +93,7 @@ def test_wire_sse_hides_reasoning(monkeypatch):
             opts["http_async_client"] = client
             monkeypatch.setattr(chains, "model_options", lambda: opts)
             model = chains.get_chat_model()
+            assert chains.get_chat_model(critical=True).model_name == b.STRONG
             dialogue, emotion = DialogueStream(), EmotionStream()
             visible = []
             async for chunk in model.astream("你好，你是谁？"):
@@ -107,6 +108,8 @@ def test_wire_sse_hides_reasoning(monkeypatch):
 def test_private_blocks_absent_from_checkpoint(monkeypatch):
     class Chain:
         async def ainvoke(self, inputs, config):
+            assert config["metadata"]["live_dialogue"] is True
+            assert "【对白】" in inputs["turn_directive"][-1].content
             return AIMessage(content=[
                 {"type": "reasoning", "text": "PRIVATE"},
                 {"type": "text", "text": "【对白】我叫苏格拉底。<calm>"},
@@ -120,6 +123,36 @@ def test_private_blocks_absent_from_checkpoint(monkeypatch):
     result = asyncio.run(nodes.conversation_node(state, {"configurable": {}}))
     assert result["messages"].content == "我叫苏格拉底。"
     assert "PRIVATE" not in result["messages"].model_dump_json()
+
+
+def test_role_examples_use_the_public_dialogue_frame():
+    from philoagents.domain.prompts import SOCRATES_CHARACTER_CARD
+    from philoagents.domain.emotion import DIALOGUE_START
+
+    examples = [s for s in SOCRATES_CHARACTER_CARD.splitlines() if s.startswith("你：")]
+    assert examples and all(s.startswith("你：" + DIALOGUE_START) for s in examples)
+
+
+def test_debate_verdict_does_not_enable_live_deltas(monkeypatch):
+    from philoagents.domain.debate import Debate, using
+
+    match = Debate(None, [("主张", "举个例子"), ("例子", "反例"), ("修正", "边界")], "我以承诺为界")
+
+    class Verdict:
+        async def ainvoke(self, inputs, config):
+            assert not config.get("metadata", {}).get("live_dialogue")
+            assert inputs["closing"] and not inputs["turn_directive"]
+            return AIMessage(content='{"reason":0,"counter":0,"scope":4,"reply":"你说清楚了界线。","emotion":"thinking"}')
+
+    monkeypatch.setattr(nodes, "get_philosopher_response_chain", lambda **kw: Verdict())
+    monkeypatch.setattr(nodes, "context", lambda *args: "")
+    state = dict(philosopher_id="socrates", philosopher_name="Socrates", philosopher_context="",
+                 philosopher_style="", philosopher_perspective="", summary="",
+                 messages=[HumanMessage(content=match.message)])
+    with using(match):
+        result = asyncio.run(nodes.conversation_node(state, {}))
+    assert result["messages"].content == "你说清楚了界线。"
+    assert "scope" not in result["messages"].model_dump_json()
 
 
 def test_ws_and_history_exclude_private_deltas(monkeypatch):
@@ -139,6 +172,7 @@ def test_ws_and_history_exclude_private_deltas(monkeypatch):
         yield None, {"messages": [HumanMessage(content="你好")]}
 
     async def events(**kwargs):
+        # The query planner runs inside the same graph node as the dialogue model.
         yield "messages", (AIMessageChunk(content="【对白】PRIVATE"), {"langgraph_node": "conversation_node"})
         for content in ["", "【对白】你好", [{"type": "reasoning", "text": "PRIVATE"}], "。<calm>"]:
             chunk = AIMessageChunk(content=content, additional_kwargs={"reasoning_content": "PRIVATE"})
@@ -163,3 +197,44 @@ def test_ws_and_history_exclude_private_deltas(monkeypatch):
     assert [f["chunk"] for f in frames if "chunk" in f] == ["你好", "。"]
     assert frames[-1]["response"] == docs[0]["assistant_message"] == "你好。"
     assert "PRIVATE" not in str((frames, docs))
+
+
+def test_general_questions_in_an_existing_chat_stream_before_save(monkeypatch):
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+    from langgraph.checkpoint.memory import InMemorySaver
+    from philoagents.application.conversation_service import generate_response as gen
+
+    answers = ["我是苏格拉底。", "爱情是偏心。", "正义也约束强者。"]
+    model = FakeListChatModel(responses=[f"【对白】{text}<calm>" for text in answers])
+    monkeypatch.setattr(nodes, "context", lambda *args: "")
+    monkeypatch.setattr(nodes, "can_expand", lambda *args: True)
+    monkeypatch.setattr(nodes, "get_philosopher_response_chain",
+                        lambda **kw: chains.get_philosopher_prompt() | model)
+    graph = gen.create_workflow_graph().compile(checkpointer=InMemorySaver())
+    monkeypatch.setattr(gen, "_graph", graph)
+
+    async def exercise():
+        for i, question in enumerate(["你好，你是谁？", "你觉得什么是爱情？", "什么是正义？"]):
+            chunks = []
+            meta = {}
+            async for chunk in gen.get_streaming_response(
+                question, "socrates", "Socrates", "", "", "", turn_meta=meta,
+            ):
+                assert "turn_index" not in meta
+                chunks.append(chunk)
+            assert len(chunks) > 1
+            assert "".join(chunks) == answers[i] + "<calm>"
+            assert meta == {"turn_index": i + 1, "emotion": "calm"}
+
+    asyncio.run(exercise())
+
+
+def test_only_debates_switch_to_full_glm(monkeypatch):
+    assert b.STRONG == "glm-5.3"
+    monkeypatch.setattr(chains, "model_options", lambda: {})
+    assert chains.get_philosopher_response_chain(debate_mode=True).last.bound.model_name == b.STRONG
+    closing = chains.get_philosopher_response_chain(debate_mode=True, closing=True).last
+    assert closing.bound.model_name == b.STRONG
+    assert closing.kwargs["response_format"] == {"type": "json_object"}
+    assert chains.get_philosopher_response_chain().last.bound.model_name == b.FLASH
+    assert chains.get_conversation_summary_chain().last.model_name == b.FLASH

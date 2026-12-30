@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, UUID4, ValidationError
 from pymongo.errors import PyMongoError
 
 from philoagents.domain.temporary_reply import failure_reason, temporary_reply
+from philoagents.domain.debate import DebateRequest, using as debate_scope
 from .turn_receipts import Receipt, RequestConflict
 from . import analytics, auth, companions, recovery
 from .trial_budget import check_storage, close_clients
@@ -117,6 +118,7 @@ def health():
 
 
 class ChatMessage(BaseModel):
+    debate: DebateRequest | None = None
     request_id: UUID4 | None = None
     companion_key: UUID4 | None = None
     message: str = Field(min_length=1, max_length=settings.MAX_MESSAGE_CHARS)
@@ -317,9 +319,14 @@ async def answer_turn(payload, player, socket=None):
     portrait = speaker in PORTRAITS
     identity = companions.profile_id(player, speaker, payload.companion_key) if portrait else None
     receipt = None
+    match = None
+    if payload.debate and (not portrait or not payload.request_id or not payload.message.strip()):
+        raise RequestConflict
     if payload.request_id:
         receipt = Receipt(player, speaker, str(payload.request_id))
-        previous = await asyncio.to_thread(receipt.begin, payload.message, identity)
+        if payload.debate:
+            match = await asyncio.to_thread(receipt.debate_turn, payload.debate, payload.message)
+        previous = await asyncio.to_thread(receipt.begin, payload.message, identity, match)
         if previous:
             return previous
     args = dict(
@@ -329,7 +336,7 @@ async def answer_turn(payload, player, socket=None):
     )
     meta = {}
     try:
-        with collect(speaker) as evidence:
+        with collect(speaker) as evidence, debate_scope(match):
             async with asyncio.timeout(35 if portrait else 105):
                 if socket is not None:
                     response = await stream_answer(socket, args, portrait, meta)
@@ -355,6 +362,8 @@ async def answer_turn(payload, player, socket=None):
             return await asyncio.to_thread(receipt.fail, reason, **details)
         return {**temporary_reply(speaker, reason), **details}
 
+    if match:
+        meta["debate"] = match.receipt()
     if evidence.sources:
         meta["sources"] = evidence.sources
     if receipt and evidence.model_calls:

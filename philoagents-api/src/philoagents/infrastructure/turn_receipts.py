@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from philoagents.domain.debate import Debate
 from philoagents.domain.temporary_reply import temporary_reply
 from philoagents.infrastructure import chat_history
 
@@ -27,8 +28,33 @@ class Receipt:
     def key(self):
         return f"turn:{self.player}:{self.speaker}:{self.request_id}"
 
-    def begin(self, message, companion):
-        fingerprint = hashlib.sha256(f"{companion or ''}\n{message}".encode()).hexdigest()
+    def debate_turn(self, request, message):
+        # Only accept a link to a completed turn owned by this player and speaker.
+        # The existing receipt _id index bounds a resume to at most three reads.
+        parent = str(request.previous) if request.previous else None
+        cursor = parent
+        history = []
+        expected = None
+        while cursor:
+            if len(history) >= 3:
+                raise RequestConflict
+            key = Receipt(self.player, self.speaker, cursor).key
+            row = chat_history._collection().find_one({"_id": key})
+            if not row or row.get("state") != "saved" or not row.get("debate"):
+                raise RequestConflict
+            info = row["debate"]
+            if info["round"] >= 4 or (expected is not None and info["round"] != expected):
+                raise RequestConflict
+            history.append((row["user_message"], row["assistant_message"]))
+            expected = info["round"] - 1
+            cursor = info["previous"]
+        if expected:
+            raise RequestConflict
+        return Debate(parent, history[::-1], message)
+
+    def begin(self, message, companion, debate=None):
+        mode = f"debate:{debate.previous or 'start'}:" if debate else ""
+        fingerprint = hashlib.sha256(f"{mode}{companion or ''}\n{message}".encode()).hexdigest()
         try:
             chat_history._collection().insert_one({
                 "_id": self.key,
@@ -66,6 +92,7 @@ class Receipt:
                 "kind": "saved", "response": doc["assistant_message"],
                 "emotion": doc.get("emotion", "calm"), "turn_index": doc.get("turn_index"),
                 "recovered": True,
+                **({"debate": doc["debate"]} if doc.get("debate") else {}),
                 **({"timing": doc["timing"]} if doc.get("timing") else {}),
                 **({"sources": doc["sources"]} if doc.get("sources") else {}),
             }

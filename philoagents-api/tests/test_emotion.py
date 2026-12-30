@@ -39,6 +39,15 @@ def test_leading_label_only_and_split_frames(raw, expected):
         assert stream.feed(framed[:cut]) + stream.feed(framed[cut:]) == expected + "\n<thinking>"
 
 
+@pytest.mark.parametrize("prefix", ["【对活】", "【对对】", "【对面】"])
+def test_invalid_labels_wait_for_reply_validation(prefix):
+    raw = prefix + "你怎么知道？<thinking>"
+    assert DialogueStream().feed(raw) == ""
+    assert visible_reply(raw) == ("你怎么知道？", "thinking")
+    with pytest.raises(ValueError):
+        visible_reply(raw + "草稿" * 90)
+
+
 @pytest.mark.parametrize("prefix", ["【对话】", "【对话】：", "【对白】：", "【对白】对白："])
 def test_alternate_frame_is_hidden_on_wire_and_in_history(prefix):
     raw = prefix + "对，先听你说。<serious>"

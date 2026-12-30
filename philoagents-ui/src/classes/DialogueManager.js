@@ -1,7 +1,9 @@
 import { classify, deliver } from '../services/turnDelivery.js';
 import { getPlayerId } from '../playerId.js';
+import { readPlay, writePlay } from '../services/playProgress.js';
 import { markLocalProgress } from '../services/recovery.js';
 import { Notebook } from './Notebook';
+import { Debate } from './Debate';
 import { track } from '../services/trialEvents.js';
 import { createHistoryPanel } from '../chatHistory';
 import ApiService from '../services/ApiService';
@@ -32,7 +34,7 @@ class DialogueManager {
     // Connection management
     this.hasSetupListeners = false;
     this.dialogueId = 0;
-    // Keep unconfirmed drafts in this page only, isolated by player and speaker.
+    // Only daily and debate requests have a resumable tab record.
     this.pendingTurns = new Map();
     // An unsaved turn no longer has a pending receipt, but its editable text
     // still belongs to this player and speaker. Keep it only in this tab.
@@ -53,7 +55,7 @@ class DialogueManager {
         // Handle the top panel before input, portrait or roaming Escape handlers.
         const dismiss = event => {
           if (event.key !== 'Escape' || event.isComposing || this.portrait.root.hidden ||
-              document.querySelector('.inscription[open]')) return;
+              this.debate.panel.open || document.querySelector('.inscription[open]')) return;
           if (this.book.panel.open) this.book.panel.close();
           else if (this.history.isOpen()) this.history.hide();
           else return;
@@ -119,10 +121,15 @@ class DialogueManager {
 
     this.portrait = new SocratesPortrait(() => this.closeDialogue(), offerInscription, this.onEmotion, sendCurrent);
 
-    if (this.inlineHistory) this.book = new Notebook(this.portrait, input);
+    if (this.inlineHistory) {
+      this.book = new Notebook(this.portrait, input);
+      this.debate = new Debate(this.portrait, input, () => this.history.hide());
+    }
     input.addEventListener('input', () => {
       const pending = this.pendingTurn();
       if (pending && this.isTyping) pending.draft = input.value;
+      if (this.topic && this.isTyping && !pending) this.previewTopic();
+      if (this.isTyping) this.savePlayInput();
     });
     input.addEventListener('compositionstart', () => {
       composing = true;
@@ -214,19 +221,71 @@ class DialogueManager {
     return turn && turn.player === getPlayerId() ? turn : null;
   }
 
+  hasUnfinishedTurn(id) {
+    const player = getPlayerId();
+    return this.pendingTurns.get(id)?.player === player || this.drafts.get(id)?.player === player ||
+      !!this.playInput(id);
+  }
+
+  playInput(id) {
+    if (!this.debate) return;
+    const item = readPlay('input/' + id);
+    if (!item || typeof item.text !== 'string' || item.text.length > 1000) return;
+    if (item.request && typeof item.message === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.request)) return item;
+    if (item.topic?.day === Math.floor((Date.now() + 28800000) / 86400000) ||
+        (!item.topic && this.debate.ongoing(id))) return { text: item.text, topic: item.topic };
+  }
+
+  savePlayInput() {
+    if (!this.debate || !this.activePhilosopher) return;
+    const id = this.activePhilosopher.id;
+    const pending = this.pendingTurn();
+    let record = null;
+    if (pending && (pending.debate || pending.topic)) {
+      const { message, request, topic, debate, draft } = pending;
+      record = { message, request, topic, debate, text: draft ?? message };
+    } else if (!pending && this.chatInput.value && (this.debate.active || this.topic)) {
+      record = { text: this.chatInput.value, topic: this.topic };
+    }
+    writePlay('input/' + id, record, this.debate.owner);
+  }
+
+  restorePlayInput(npc) {
+    const player = getPlayerId();
+    if (this.pendingTurn() || this.drafts.get(npc.id)?.player === player) return;
+    const item = this.playInput(npc.id);
+    if (!item) return;
+    if (item.request) {
+      // The original socket may already have committed. Only look up its receipt.
+      this.pendingTurns.set(npc.id, { ...item, draft: item.text, npc, player });
+    } else {
+      this.drafts.set(npc.id, { ...item, player });
+    }
+  }
+
+  previewTopic() {
+    this.portrait.display('今日一问 · 草稿，发送前可以修改', this.chatInput.value);
+  }
+
   async handleWebSocketMessage(check) {
     const id = this.dialogueId;
     const npc = this.activePhilosopher;
     const turn = check || {
       npc, message: this.currentMessage, key: this.book?.key,
       player: getPlayerId(), request: crypto.randomUUID(),
+      topic: this.topic,
+      debate: this.debate?.request(),
     };
+    this.topic = turn.topic;
     const current = () => id === this.dialogueId && this.pendingTurn() === turn;
     this.pendingTurns.set(npc.id, turn);
+    this.savePlayInput();
     this.drafts.delete(npc.id);
     if (this.inlineHistory) this.history.hide();
     this.isTyping = false;
     this.isStreaming = true;
+    this.debate?.sending();
     this.chatInput.style.display = 'none';
     this.portrait.setInputVisible(false);
     const show = text => {
@@ -253,8 +312,12 @@ class DialogueManager {
       }, current, !!check);
       if (!current()) return;
       const kind = classify(result);
+      if (this.debate) this.debate.failed = kind !== 'saved';
       unresolved = kind === 'unknown' || kind === 'pending';
       if (kind === 'saved') {
+        this.debate?.record(turn, result);
+        if (!turn.debate && turn.topic) this.onDailySaved?.(turn, result);
+        this.topic = null;
         if (draft === turn.message) draft = '';
         markLocalProgress();
         track('reply', npc.id, result.recovered ? undefined : firstMs);
@@ -269,7 +332,7 @@ class DialogueManager {
           show('【' + label + '】' + result.notice);
         } else if (kind === 'unsaved') {
           const notice = '这句话没有保存。已保留草稿，你可以修改后再发送。';
-          this.drafts.set(npc.id, { player: turn.player, original: turn.message, text: draft, notice });
+          this.drafts.set(npc.id, { player: turn.player, original: turn.message, text: draft, notice, topic: turn.topic });
           show(notice);
         } else {
           show('暂时无法确认是否保存。你可以先修改草稿，点「再确认」只核对原话，不会重发。');
@@ -287,8 +350,13 @@ class DialogueManager {
   }
 
   enableInput(draft = '', checkOnly = false) {
-    this.isTyping = true;
     this.chatInput.value = draft;
+    this.savePlayInput();
+    if (this.debate) {
+      this.debate.toggle.disabled = checkOnly;
+      this.debate.render();
+    }
+    this.isTyping = true;
     this.chatInput.toggleAttribute('data-pending', checkOnly);
     this.portrait.sendBtn.textContent = checkOnly ? '再确认' : '发送';
     this.chatInput.style.display = 'block';
@@ -351,9 +419,10 @@ class DialogueManager {
     return npc?.id === 'socrates' || npc?.portrait === true;
   }
 
-  async startDialogue(philosopher) {
+  async startDialogue(philosopher, topic = null) {
     this.dialogueId++;
 
+    this.topic = null;
     this.activePhilosopher = philosopher;
     this.chatInput.removeAttribute('data-pending');
     this.portrait.sendBtn.textContent = '发送';
@@ -362,15 +431,35 @@ class DialogueManager {
       this.dialogueBox?.show('', true);
       this.isTyping = false;
       this.portrait.open(this.chatInput, philosopher.id);
+      this.debate?.open(philosopher);
+      this.restorePlayInput(philosopher);
       this.history.select(philosopher.id);
       this.book?.open(philosopher.id);
       const id = this.dialogueId;
       const pending = this.pendingTurn();
       if (pending) return this.handleWebSocketMessage(pending);
-      const draft = this.drafts.get(philosopher.id);
-      if (draft?.player === getPlayerId() && draft.notice) {
+      const stored = this.drafts.get(philosopher.id);
+      const draft = stored?.player === getPlayerId() ? stored : null;
+      this.topic = draft ? draft.topic : topic;
+      if (draft?.notice) {
+        if (this.debate) this.debate.failed = true;
         this.portrait.display(draft.original, draft.notice);
         this.enableInput(draft.text);
+        return;
+      }
+      // A local prompt is not a philosopher's reply. Do not insert an unrelated
+      // fixed opening into history or allow inscription before the first answer.
+      if (this.topic) {
+        if (this.topic.challenge) {
+          // No request is made until the player accepts or edits the claim and sends it.
+          this.debate.setGame({ round: 0, previous: null });
+          this.enableInput(draft?.text ?? this.topic.text);
+          this.topic = null;
+          return;
+        }
+        this.enableInput(draft?.text ?? this.topic.text);
+        this.previewTopic();
+        track('opened', philosopher.id);
         return;
       }
       try {
@@ -379,7 +468,7 @@ class DialogueManager {
         markLocalProgress();
         track('opened', philosopher.id);
         showOpening(this.portrait, turn, message => this.submitMessage(message));
-        this.enableInput(draft?.player === getPlayerId() ? draft.text : '');
+        this.enableInput(draft?.text ?? '');
       } catch (error) {
         if (id === this.dialogueId) this.portrait.display('', '暂时无法读取对话，请关闭后重试。');
       }
@@ -404,15 +493,18 @@ class DialogueManager {
         const text = this.chatInput.value;
         const previous = this.drafts.get(npc.id);
         const player = getPlayerId();
-        if (text) {
-          this.drafts.set(npc.id, { ...(previous?.player === player ? previous : {}), player, text });
+        // Closing an untouched suggestion should leave free chat unchanged.
+        if (text && (this.topic?.text !== text || previous?.notice || this.debate?.active)) {
+          this.drafts.set(npc.id, { ...(previous?.player === player ? previous : {}), player, text, topic: this.topic });
         } else this.drafts.delete(npc.id);
+        if (this.debate && !this.drafts.has(npc.id)) writePlay('input/' + npc.id, null, this.debate.owner);
       }
       this.chatInput.style.display = 'none';
       this.chatInput.blur();
     }
 
     this.dialogueBox?.hide();
+    this.topic = null;
     this.isTyping = false;
     this.currentMessage = '';
     this.isStreaming = false;
@@ -420,6 +512,7 @@ class DialogueManager {
     this.stopCursorBlink();
     this.dialogueId++;
     this.book?.close();
+    this.debate?.close();
     this.portrait.close();
     WebSocketApiService.disconnect();
     if (this.inlineHistory) this.history.hide();

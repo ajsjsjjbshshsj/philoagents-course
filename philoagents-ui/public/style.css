@@ -256,3 +256,67 @@ body {
 .unfinished blockquote {margin:6px 0 12px;color:#fff1d6;overflow-wrap:anywhere;font:19px/1.6 "Songti SC",SimSun,serif}
 .unfinished button {margin-right:10px}
 @media(max-height:530px) {.companion-title {column-gap:9px}.socrates .companion-title button {font-size:12px}}
+
+/* Four exchanges in the colonnade. Keep the keyboard and the normal transcript usable. */
+.socrates .debate-panel {
+    box-sizing:border-box; width:min(490px,94vw); max-height:92dvh; overflow:auto;
+    padding:clamp(18px,4vw,34px); background:linear-gradient(140deg,#293d3b,#132226);
+    border:1px solid #dfbc7e; color:#fff1d6; box-shadow:0 22px 100px #0009;
+    font:17px/1.55 "Songti SC",SimSun,serif; text-align:left; touch-action:pan-y;
+}
+.debate-panel::backdrop {background:#120e0ad1;backdrop-filter:blur(4px)}
+.socrates .debate-panel:has(.debate-replay:not([hidden])) {width:min(620px,94vw);padding:clamp(16px,3vh,28px)}
+.debate-panel .debate-close {position:absolute;right:8px;top:7px;font:26px Georgia;width:40px;height:40px;color:#dfbc7e}
+.debate-eyebrow {color:#dfbc7e;letter-spacing:.16em;font:14px system-ui}
+.debate-panel h3 {font-size:26px;font-weight:400;letter-spacing:.06em;margin:12px 0 4px}
+.debate-panel p {margin:0;color:#e5d8c1}
+.debate-panel ol {list-style:none;padding:0;margin:16px 0 12px;border-bottom:1px solid #dfbc7e44}
+.debate-panel li {display:flex;align-items:baseline;gap:14px;padding:10px 0;border-top:1px solid #dfbc7e44;overflow-wrap:anywhere}
+.debate-panel strong {white-space:nowrap;font-weight:400;color:#dfbc7e}
+.debate-panel small {display:block;color:#c8c9bd;font:13px/1.65 system-ui}
+.debate-panel footer {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:16px}
+.debate-panel footer button {font:16px/1.4 "Songti SC",SimSun,serif;min-height:40px}
+.debate-panel .debate-action {color:#1e1912;background:#dfbc7e;padding:9px 18px;border-radius:3px}
+.debate-replay {margin-top:12px;background:#0f1d1f88;padding:12px;border-left:2px solid #c49e62;overflow-wrap:anywhere}
+.debate-replay div {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.debate-replay button {min-height:34px;color:#efcd92;font:14px system-ui;padding:4px 6px}
+.debate-replay button[aria-pressed=true] {background:#dfbc7e;color:#231a10;border-radius:2px}
+.debate-replay .debate-claim {margin:10px 0 6px;color:#d2c8b5;font:14px/1.55 system-ui}
+.debate-replay .debate-answer {color:#fff0d5}
+.debate-replay .debate-share {margin-top:10px;border:1px solid #dfbc7e88;border-radius:3px;padding:5px 12px}
+.socrates .debate-toggle:disabled {opacity:.55;cursor:default}
+.socrates header .debate-toggle {color:#ffda92;border-color:#ccaa69}
+.debate-strip:not([hidden]) {display:flex;gap:12px;align-items:center;color:#f2ce88;
+    padding:9px 0; border-top:1px solid #dfbc7e44;white-space:nowrap;font:15px/1.5 system-ui}
+.debate-strip span {display:flex;gap:6px;padding:0 2px}
+.debate-strip i {height:8px;width:8px;transform:rotate(45deg);border:1px solid #b6975b}
+.debate-strip .done {background:#dfbc7e}
+.debate-strip .current {background:#dcb775;box-shadow:inset 0 0 0 1.5px #231c16}
+.debate-strip small {color:#cfbda3;white-space:normal}
+.history-debate {color:#dfbc7e;font:14px/1.5 system-ui;margin-top:8px;flex:none;overflow-wrap:anywhere}
+.history-debate summary {cursor:pointer}
+.history-debate p {color:#d8ccb1;margin:6px 0}
+.socrates.debating .socrates-choices,.history-open .debate-strip,.history-open .debate-lead,
+.debate-lead:not([hidden]) ~ .socrates-lines,.debate-lead:not([hidden]) ~ .socrates-more,
+.socrates-talk:has(.debate-lead:not([hidden])) .inscribe-toggle,
+.keyboard-open .debate-strip {display:none}
+.debate-lead {flex:1;min-height:0;overflow:auto;font-size:clamp(17px,2vw,24px);line-height:1.65;overflow-wrap:anywhere}
+.debate-lead::before {content:'立论草稿 · 发送后开始';display:block;margin-bottom:14px;font:14px system-ui;color:#dfbc7e}
+@media(max-width:900px),(max-height:530px) {
+    .socrates header {gap:6px}
+    .socrates header .history-toggle,.socrates header .inscribe-toggle {font-size:13px;padding:7px;white-space:nowrap}
+    .debate-strip:not([hidden]) {font-size:13px;padding:4px 0;gap:8px}
+    .debate-panel li {padding:6px 0;font-size:15px}
+}
+@media(max-height:530px) {
+    .debate-panel h3 {font-size:20px;margin:5px 0}
+    .socrates .debate-panel {padding:12px 20px;width:min(700px,94vw);font-size:15px}
+    .debate-panel ol {margin:8px 0}
+    .debate-panel footer {margin-top:8px}
+    .debate-lead::before {margin-bottom:4px}
+}
+@media(max-width:540px) {
+    .socrates header > span {display:none}
+    .socrates header .close-btn {margin-left:auto}
+    .socrates header .history-toggle,.socrates header .inscribe-toggle {padding:6px 5px;font-size:12px}
+}

@@ -19,19 +19,21 @@ NOTICE = "今日试玩额度不足，请于北京时间零点后再来。"
 DASHSCOPE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 TOKENHUB = "https://tokenhub.tencentmaas.com/v1"
 FLASH = "glm-5.3-flash"
+STRONG = "glm-5.3"
 # Units per token, assuming no free credits or cache discounts.
 # https://cloud.tencent.com/document/product/1823/130055
 PRICES = {
     (DASHSCOPE, "qwen3.8-flash"): (8, 27),
     (TOKENHUB, FLASH): (8, 28),
+    (TOKENHUB, STRONG): (80, 280),
 }
 
 
-def chat_parameters():
+def chat_parameters(*, critical=False):
     base = settings.QWEN_BASE_URL.rstrip("/")
     model = settings.QWEN_MODEL
     if base == TOKENHUB and model == FLASH:
-        return dict(model=model, extra_body={"reasoning_effort": "low"})
+        return dict(model=STRONG if critical else FLASH, extra_body={"reasoning_effort": "low"})
     if base == DASHSCOPE and model == "qwen3.8-flash":
         # The legacy backend needs this switch to match its original price cap.
         return dict(model=model, extra_body={"enable_thinking": False})
@@ -197,7 +199,7 @@ def check_storage():
     if settings.TRIAL_BUDGET_REQUIRED and not DB:
         raise RuntimeError("Production requires a persistent budget ledger")
     if DB:
-        if (settings.QWEN_BASE_URL.rstrip("/"), settings.QWEN_MODEL) not in PRICES:
+        if (settings.QWEN_BASE_URL.rstrip("/"), settings.QWEN_MODEL) not in PRICES or settings.QWEN_MODEL == STRONG:
             raise RuntimeError("No budget pricing for this model or region")
         if DB == ":memory:":
             raise RuntimeError("Budget must persist across requests")

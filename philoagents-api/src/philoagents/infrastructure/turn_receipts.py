@@ -10,6 +10,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from philoagents.domain.debate import Debate
+from philoagents.domain.emotion import clean_reply
 from philoagents.domain.temporary_reply import temporary_reply
 from philoagents.infrastructure import chat_history
 
@@ -45,7 +46,7 @@ class Receipt:
             info = row["debate"]
             if info["round"] >= 4 or (expected is not None and info["round"] != expected):
                 raise RequestConflict
-            history.append((row["user_message"], row["assistant_message"]))
+            history.append((row["user_message"], clean_reply(row["assistant_message"])))
             expected = info["round"] - 1
             cursor = info["previous"]
         if expected:
@@ -89,7 +90,7 @@ class Receipt:
             doc = expired or db.find_one({"_id": self.key})
         if doc["state"] == "saved":
             return {
-                "kind": "saved", "response": doc["assistant_message"],
+                "kind": "saved", "response": clean_reply(doc["assistant_message"]),
                 "emotion": doc.get("emotion", "calm"), "turn_index": doc.get("turn_index"),
                 "recovered": True,
                 **({"debate": doc["debate"]} if doc.get("debate") else {}),

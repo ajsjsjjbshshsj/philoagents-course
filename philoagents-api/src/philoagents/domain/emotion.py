@@ -15,17 +15,23 @@ def split_emotion(text: str) -> tuple[str, str]:
 
 DIALOGUE_START = "【对白】"
 _ALTERNATE = ("【对话】",)
-# Only explicit public markers enable streaming. A malformed two-character
-# label on a short reply is removed after the unframed draft has passed validation.
-_SPEAKER_LABEL = re.compile(r"^(?:对[白话][：:]|【对[\u4e00-\u9fff]】[：:]?)\s*")
-_PARTIAL_LABEL = re.compile(r"对[白话]?|【(?:对[\u4e00-\u9fff]?)?")
+# Only valid markers enable streaming. Strip short, stuttered frame labels
+# after validation, never an arbitrary bracketed phrase such as 【对手】.
+_FRAME_WORD = r"[对白话活面]{1,5}"
+_SPEAKER_LABEL = re.compile(rf"^(?:对[白话][：:]|【对{_FRAME_WORD}】[：:]?)\s*")
+_PARTIAL_LABEL = re.compile(rf"对[白话]?|【(?:对(?:{_FRAME_WORD})?)?")
+
+
+def clean_reply(text: str) -> str:
+    """Also normalize legacy saved responses without modifying the stored record."""
+    return _SPEAKER_LABEL.sub("", text.lstrip(), count=1)
 
 
 def _strip_label(text: str, *, framed: bool) -> str:
     text = text.lstrip()
     if framed and text.startswith(("：", ":")):
         text = text[1:].lstrip()
-    return _SPEAKER_LABEL.sub("", text, count=1)
+    return clean_reply(text)
 
 
 def public_text(content) -> str:

@@ -5,7 +5,7 @@ from pymongo import ASCENDING
 
 from philoagents.config import settings
 from philoagents.domain.cast import GUESTS, PORTRAITS
-from philoagents.domain.emotion import EMOTIONS, split_emotion
+from philoagents.domain.emotion import EMOTIONS, clean_reply, split_emotion
 from philoagents.infrastructure.mongo.database import get_database
 
 
@@ -129,7 +129,7 @@ def get_turns(
 
     for document in documents:
         if philosopher_id in PORTRAITS:
-            document["assistant_message"], legacy = split_emotion(document["assistant_message"])
+            document["assistant_message"], legacy = split_emotion(clean_reply(document["assistant_message"]))
             if document.get("emotion") not in EMOTIONS:
                 document["emotion"] = legacy
         document["created_at"] = (

@@ -121,6 +121,31 @@ def test_lost_frame_recovered_across_transports(api, turns, monkeypatch):
         assert other.json()["kind"] == "unsaved"
 
 
+def test_old_debate_label_cleaned_on_read_only(turns, monkeypatch):
+    from datetime import datetime, timezone
+
+    client, msg, db = turns
+    key = f"turn:{msg['player_id']}:socrates:{msg['request_id']}"
+    row = {"_id": key, "state": "saved", "emotion": "thinking",
+           "user_message": "【对对白】原话", "assistant_message": "【对对白】好。",
+           "created_at": datetime.now(timezone.utc)}
+    db.rows[key] = row
+    assert client.post("/chat-history/socrates/receipt", json=msg).json()["response"] == "好。"
+
+    class Cursor:
+        def sort(self, *args):
+            return self
+
+        def limit(self, *args):
+            return [row.copy()]
+
+    monkeypatch.setattr(db, "find", lambda *_: Cursor(), raising=False)
+    result = chat_history.open_socrates(msg["player_id"])
+    assert result["assistant_message"] == "好。"
+    assert result["user_message"] == row["user_message"]
+    assert row["assistant_message"] == "【对对白】好。"
+
+
 def test_debate_links_only_saved_matching_turns(api, turns, monkeypatch):
     from philoagents.domain import debate
     client, msg, db = turns

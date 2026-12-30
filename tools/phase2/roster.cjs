@@ -42,7 +42,7 @@ async function run() {
       assert.equal(data.kind, 'saved', id + ' ' + round + ' ' + data.kind + ' ' + (data.reason || ''));
       const line = data.response.trim();
       console.log(id, round, Date.now() - start, data.debate?.verdict || '-', line);
-      assert(line && !/[<>]|【对.】|reasoning_content|作为一个AI|假如没人给你打分/.test(line));
+      assert(line && !/[<>]|【对[对白话活面]+】|reasoning_content|作为一个AI|假如没人给你打分/.test(line));
       assert(!replies.has(line), 'Duplicate reply');
       replies.add(line);
       assert(['calm','questioning','laughing','serious','thinking','surprised'].includes(data.emotion));

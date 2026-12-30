@@ -104,8 +104,73 @@ export async function drawCard(canvas, turn, hidePlayer) {
   ctx.fillText(turn.cardFooter || label, 996, 1360, 466);
 }
 
+// A single downloadable print. No extra model call or private notebook lookup.
+async function drawComparison(canvas, table, hideTopic) {
+  const portraits = await Promise.all(table.seats.map(t => loadPortrait(t.emotion, t.speaker)));
+  await Promise.all([document.fonts.ready, ...portraits.map(image => image.decode())]);
+  canvas.width = width;
+  canvas.height = height;
+  const c = canvas.getContext('2d');
+  const gold = '#d9b67a', ink = '#fff1d9';
+  const bg = c.createLinearGradient(0,0,750,height);
+  bg.addColorStop(0,'#233f3e');
+  bg.addColorStop(.53,'#182929');
+  bg.addColorStop(1,'#161816');
+  c.fillStyle = bg;
+  c.fillRect(0,0,width,height);
+  c.strokeStyle = '#dabb826e';
+  c.lineWidth = 2;
+  c.strokeRect(32,32,1016,1376);
+  const rule = y => { c.fillStyle='#dabc7966'; c.fillRect(78,y,924,2); };
+  const caption = (text,x,y,size,align='left') => {
+    c.font = size+'px Georgia,'+serif;
+    c.textAlign=align;
+    c.fillStyle=gold;
+    c.fillText(text,x,y);
+  };
+  function block(text,x,center,w,h,max,min) {
+    let lines, size=max;
+    const clean = text.replace(/\s+/gu,' ').trim();
+    for (;size>=min;size-=2) {
+      c.font = size+'px '+serif;
+      lines=wrapText(clean,s=>c.measureText(s).width,w,Math.max(1,Math.floor(h/(size*1.36))));
+      if (lines.join('')===clean || size<=min) break;
+    }
+    c.fillStyle=ink;
+    c.textAlign='left';
+    const first=center-(lines.length-1)*size*.68+size*.34;
+    lines.forEach((line,i)=>c.fillText(line,x,first+i*size*1.36,w));
+  }
+  caption('P H I L O A G E N T S',78,102,26);
+  caption('柱 廊 圆 桌    /    观 点 对 照',1002,104,26,'right');
+  rule(138);
+  block(hideTopic?'同席而谈，各有所见。':table.topic,78,242,924,180,58,38);
+  const step = 688 / portraits.length;
+  table.seats.forEach((seat,i) => {
+    const img=portraits[i], y=346+step*i, w=214, h=step-24;
+    const scale = Math.max(w/img.naturalWidth,h/img.naturalHeight);
+    const sw = w/scale, sh = h/scale;
+    c.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)*.24,sw,sh,78,y,w,h);
+    c.strokeStyle='#c4a2659c';
+    c.strokeRect(78,y,w,h);
+    const inset = (h-195)/2;
+    caption('0'+(i+1)+'    /    '+portraitById.get(seat.speaker).zh,330,y+inset+33,31);
+    block(seat.point,330,y+inset+116,665,148,44,34);
+    if (i<portraits.length-1) {
+      c.fillStyle='#dabb824d';
+      c.fillRect(330,y+h+11,670,1);
+    }
+  });
+  rule(1044);
+  caption('交 锋 原 话     /     '+portraitById.get(table.speaker).zh,78,1105,30);
+  block(table.line,78,1232,924,220,44,26);
+  caption('游 戏 对 话    ·    AI 演 绎',78,1370,23);
+  caption('你 会 站 在 哪 一 边 ？',1002,1370,25,'right');
+}
+
 export function offerInscription(turn) {
-  if (!turn?.assistant_message || document.querySelector('.inscription')) return;
+  if ((!turn?.assistant_message && !turn?.comparison) || document.querySelector('.inscription')) return;
+  const table = turn.comparison;
   const dialog = document.createElement('dialog');
   dialog.className = 'inscription';
   dialog.setAttribute('aria-label', '对话石板');
@@ -126,6 +191,12 @@ export function offerInscription(turn) {
   const make = dialog.querySelector('.engrave');
   const save = dialog.querySelector('a');
   save.download = `philoagents-${turn.philosopher_id || 'socrates'}.png`;
+  if (table) {
+    save.download = 'philoagents-roundtable.png';
+    dialog.setAttribute('aria-label','观点对照石板');
+    toggle.parentElement.lastChild.textContent = ' 隐藏议题';
+    make.textContent = '生成对照石板';
+  }
   const status = dialog.querySelector('p[role="status"]');
   let url;
   let file;
@@ -154,7 +225,8 @@ export function offerInscription(turn) {
     tip.hidden = true;
     status.hidden = true;
     try {
-      await drawCard(canvas, turn, toggle.checked);
+      if (table) await drawComparison(canvas,table,toggle.checked);
+      else await drawCard(canvas, turn, toggle.checked);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!dialog.open) return;
       if (!blob) throw new Error('PNG export failed');
@@ -172,7 +244,7 @@ export function offerInscription(turn) {
           share.hidden = !navigator.canShare({files: [file]});
         } catch { share.hidden = true; }
       }
-      toggle.parentElement.hidden = !turn.user_message;
+      toggle.parentElement.hidden = !table && !turn.user_message;
     } catch {
       status.textContent = '图片加载失败，请重试。';
       status.hidden = make.hidden = false;
@@ -190,4 +262,5 @@ export function offerInscription(turn) {
   };
   document.body.append(dialog);
   dialog.showModal();
+  if (table) preview();
 }

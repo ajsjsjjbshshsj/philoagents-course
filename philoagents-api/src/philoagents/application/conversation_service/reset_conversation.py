@@ -4,6 +4,7 @@ from loguru import logger
 
 from philoagents.config import settings
 from philoagents.infrastructure.mongo.database import get_database
+from philoagents.infrastructure.roundtables import COLLECTION as ROUNDTABLES
 
 
 def reset_conversation_state(player_id: str) -> dict:
@@ -28,4 +29,5 @@ def reset_conversation_state(player_id: str) -> dict:
         deleted[name] = count
         logger.info(f"Reset player {player_id}: removed {count} documents from {name}")
 
+    deleted[ROUNDTABLES] = db[ROUNDTABLES].delete_one({"_id": player_id}).deleted_count
     return {"status": "success", "player_id": player_id, "deleted": deleted}

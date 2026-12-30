@@ -1,0 +1,142 @@
+#roundtable {
+  --ink: #f7eddb; --gold: #e4c28a; --rule: #c6a26755; --pine: #192f30;
+  width: min(1050px,95vw); height: min(740px,93dvh); max-width: none; max-height: none;
+  padding: 0; background: #231d18; color: var(--ink); border: 1px solid var(--gold);
+  box-shadow: 0 18px 90px #000b; font-family: 'Songti SC',SimSun,serif;
+  touch-action: auto; overflow: hidden;
+}
+#roundtable::backdrop { background: #110f0bc7; backdrop-filter: blur(5px); }
+#roundtable [hidden] {display:none!important}
+#roundtable[open],#roundtable .rt-main,#roundtable .rt-game,#roundtable aside { display:flex; flex-direction:column; min-height:0; }
+#roundtable header { display:flex; align-items:center; gap:18px; padding:10px 24px; border-bottom:1px solid var(--rule); }
+#roundtable h2 { margin:0; letter-spacing:.25em; font-weight:500; font-size:21px; }
+#roundtable :is(small,.rt-hint,.rt-status,.rt-mode) { color:#cdb693; font:13px/1.5 system-ui,sans-serif; }
+#roundtable :is(button,select) {
+  font:14px system-ui,sans-serif; border:1px solid var(--rule); padding:8px 14px; border-radius:3px;
+  color:var(--gold); background:#2c251e; cursor:pointer; min-height:36px;
+}
+#roundtable .rt-primary, #roundtable button:hover:not(:disabled) { background:var(--gold); color:#24190d; }
+#roundtable button:disabled { opacity:.55; cursor:wait; }
+#roundtable .rt-close { background:transparent; border:0; margin-left:auto; font-size:24px; padding:0 10px; }
+#roundtable .rt-body { display:grid; grid-template-columns:34% minmax(0,1fr); min-height:0; flex:1; }
+#roundtable aside { background:linear-gradient(145deg,#314543,var(--pine)); padding:18px; border-right:1px solid var(--rule); }
+#roundtable .rt-seats { display:grid; grid-auto-rows:1fr; min-height:0; flex:1; gap:10px; }
+#roundtable .rt-seats button { position:relative; min-height:0; padding:0; overflow:hidden; border-color:#bd9b6566; }
+#roundtable .rt-seats img { width:100%; height:100%; object-fit:cover; object-position:center 28%; transition:filter .2s; }
+#roundtable .rt-seats [aria-pressed=false]:not(.latest) img { filter:brightness(.64) saturate(.5); }
+#roundtable .rt-seats :is([aria-pressed=true],.latest) { border-color:#ecc584; }
+#roundtable .rt-seats span {
+  position:absolute; inset:auto 0 0; background:linear-gradient(transparent,#100d0bfa);
+  padding:34px 12px 10px; display:flex; justify-content:space-between; align-items:center;
+  font:18px 'Songti SC',SimSun,serif; letter-spacing:.12em; color:var(--ink);
+}
+#roundtable .rt-seats small { color:var(--gold); }
+#roundtable .rt-hint { margin:10px 0 0; }
+#roundtable .rt-main { padding:20px 30px 14px; }
+#roundtable .rt-start { margin:auto 0; overflow-y:auto; }
+#roundtable .rt-start label { display:block; font-size:clamp(20px,2vw,28px); margin:8px 0 22px; }
+#roundtable textarea,#roundtable input:not([type=checkbox]) {
+  color:var(--ink); background:#171310; font:17px/1.6 'Songti SC',SimSun,serif; padding:10px;
+  border:1px solid #a07f51; border-radius:2px; min-width:0; width:100%; user-select:text; touch-action:auto;
+}
+#roundtable textarea { resize:vertical; font-size:20px; }
+#roundtable .rt-start p { font-size:15px; color:#ceb997; line-height:1.7; margin:26px 0 16px; }
+#roundtable :is(.rt-presets,.rt-actions,.rt-speak div,.rt-summary) { display:flex; gap:8px; align-items:center; margin-top:9px; flex-wrap:wrap; }
+#roundtable .rt-speak { font:14px system-ui,sans-serif; }
+#roundtable .rt-speak input[aria-label] { flex:1; }
+#roundtable input[type=checkbox] { accent-color:var(--gold); }
+#roundtable .rt-end { margin-left:auto; }
+#roundtable .rt-game { flex:1; }
+#roundtable h3 { margin:0; padding:0 0 10px; font-size:20px; line-height:1.4; font-weight:normal; overflow-wrap:anywhere; max-height:4.4em; overflow:auto; }
+#roundtable .rt-flow { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; user-select:text; }
+#roundtable article { padding:15px 2px 12px; border-top:1px solid var(--rule); }
+#roundtable article strong { letter-spacing:.16em; font-weight:500; color:var(--gold); }
+#roundtable article p { margin:8px 0; font-size:18px; line-height:1.65; overflow-wrap:anywhere; }
+#roundtable article small { display:block; overflow-wrap:anywhere; margin-top:6px; }
+#roundtable article button { background:transparent; font-size:13px; margin-right:8px; padding:3px 9px; min-height:28px; }
+#roundtable .rt-me { color:#f2d39a; margin:0 0 14px; text-align:right; line-height:1.5; overflow-wrap:anywhere; }
+#roundtable .rt-status { min-height:20px; margin-top:8px; }
+#roundtable.inviting .rt-body {grid-template-columns:44% minmax(0,1fr)}
+#roundtable.inviting .rt-seats {
+  grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;
+}
+#roundtable.inviting .rt-seats img {object-position:center 24%}
+#roundtable.inviting .rt-seats span {font-size:15px;letter-spacing:.03em;padding:32px 7px 7px}
+#roundtable.inviting .rt-seats small:not(:empty) {
+  position:absolute;right:6px;bottom:7px;background:var(--gold);border-radius:50%;color:#281e12;
+  min-width:19px;line-height:19px;text-align:center;font:600 13px/19px Georgia,serif;
+}
+#roundtable.inviting .rt-seats [aria-pressed=true] {box-shadow:0 0 0 1px var(--gold)}
+#roundtable .rt-pairings {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#roundtable .rt-pairings button {text-align:left;font:17px 'Songti SC',SimSun,serif;padding:12px}
+#roundtable .rt-pairings small {display:block;margin-top:4px;color:inherit;font-size:12px}
+#roundtable .rt-pairings button[aria-pressed=true],#roundtable .rt-pick[aria-pressed=true] {
+  background:#304644;border-color:#cfa765;color:#ffe1ac;
+}
+#roundtable .rt-start .rt-divider {border-top:1px solid var(--rule);padding-top:16px;margin:18px 0 10px}
+#roundtable .rt-start .rt-order {color:#f0dbb7;margin:16px 0}
+#roundtable article .rt-reply {display:inline;margin-left:12px;font-size:12px;color:#c3a980}
+#roundtable .rt-clear {margin-left:6px}
+#roundtable .rt-start {touch-action:pan-y;overscroll-behavior:contain}
+#roundtable .rt-speak input[aria-label] {min-width:70px}
+@media(max-height:540px) and (min-width:641px){
+  #roundtable {height:97dvh;width:97vw}
+  #roundtable header {padding:1px 10px}
+  #roundtable .rt-main,#roundtable aside {padding:7px 12px}
+  #roundtable .rt-hint {display:none}
+  #roundtable .rt-seats {gap:4px}
+  #roundtable .rt-seats span {font-size:15px;padding:20px 8px 5px}
+  #roundtable :is(button,select) {padding:4px 8px;min-height:30px;font-size:13px}
+  #roundtable .rt-speak {display:flex;gap:6px}
+  #roundtable .rt-speak div {flex-wrap:nowrap;gap:4px}
+  #roundtable .rt-speak div:last-child {flex:1;min-width:0}
+  #roundtable .rt-speak input[aria-label] {padding:2px}
+  #roundtable .rt-speak label {white-space:nowrap;font-size:12px}
+  #roundtable .rt-start :is(label,p) {margin:4px 0}
+  #roundtable textarea {font-size:16px; height:70px}
+  #roundtable h3 {font-size:17px;padding-bottom:4px;max-height:2.9em}
+  #roundtable article {padding:8px 0}
+  #roundtable article p {font-size:16px; margin:3px 0}
+  #roundtable.inviting .rt-seats {grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px}
+  #roundtable.inviting .rt-seats span {padding:22px 2px 4px;font-size:12px;justify-content:center}
+  #roundtable.inviting .rt-seats small:not(:empty) {bottom:23px;right:3px}
+  #roundtable.inviting .rt-start label {font-size:17px;margin:0 0 4px}
+  #roundtable.inviting .rt-start textarea {height:50px;font-size:14px;padding:3px 6px;line-height:1.45;display:block}
+  #roundtable.inviting .rt-start .rt-divider {display:none}
+  #roundtable .rt-pairings {margin-top:6px;gap:4px}
+  #roundtable .rt-pairings button {font-size:14px;padding:4px 6px}
+  #roundtable .rt-pairings small {font-size:10px;margin:0}
+  #roundtable .rt-start .rt-order {margin:4px 0;font-size:13px}
+  #roundtable .rt-status {font-size:12px;margin-top:4px}
+}
+@media(max-width:640px){
+  #roundtable {width:96vw;height:96dvh}
+  #roundtable header {gap:6px;padding:2px 8px}
+  #roundtable h2 {font-size:16px}
+  #roundtable .rt-body {display:flex;flex-direction:column}
+  #roundtable aside {padding:6px;border:0}
+  #roundtable .rt-seats {grid-auto-flow:column;grid-auto-columns:1fr;flex:0 0 clamp(72px,18dvh,145px);gap:4px}
+  #roundtable .rt-seats span {font-size:14px;letter-spacing:0;padding:25px 3px 5px;display:block}
+  #roundtable .rt-seats small {display:block;font-size:11px}
+  #roundtable .rt-hint {margin:4px auto 0;font-size:12px}
+  #roundtable .rt-main {flex:1;padding:10px}
+  #roundtable h3 {font-size:17px}
+  #roundtable article p {font-size:16px}
+  #roundtable :is(button,select) {padding:6px 9px; font-size:13px}
+  #roundtable.inviting .rt-seats {
+    grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));
+    flex-basis:clamp(152px,32dvh,300px);gap:4px;
+  }
+  #roundtable.inviting .rt-seats span {padding:15px 0 2px;font-size:12px}
+  #roundtable.inviting .rt-seats small:not(:empty) {bottom:22px;right:3px}
+  #roundtable.inviting .rt-start label {font-size:18px;margin:0 0 6px}
+  #roundtable .rt-start textarea {height:65px;padding:5px;font-size:16px}
+  #roundtable .rt-start .rt-divider {margin-top:10px;padding-top:6px}
+  #roundtable .rt-start .rt-order {font-size:13px;margin:10px 0}
+  #roundtable .rt-pairings button {font-size:15px;padding:5px}
+  #roundtable .rt-pairings small {font-size:10px}
+  #roundtable .rt-status {font-size:12px}
+  #roundtable .rt-mode {font-size:11px}
+  #roundtable .rt-summary {gap:5px}
+  #roundtable .rt-summary button {padding:6px;font-size:12px}
+}

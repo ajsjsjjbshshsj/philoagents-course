@@ -14,7 +14,8 @@ from pymongo.errors import PyMongoError
 from philoagents.domain.temporary_reply import failure_reason, temporary_reply
 from philoagents.domain.debate import DebateRequest, using as debate_scope
 from .turn_receipts import Receipt, RequestConflict
-from . import analytics, auth, companions, recovery
+from . import analytics, auth, companions, recovery, roundtables
+from philoagents.application import roundtable
 from .trial_budget import check_storage, close_clients
 from .chat_history import ensure_indexes, get_turns, open_portrait, open_socrates, save_turn
 from .opik_utils import configure, tracing_enabled
@@ -515,6 +516,22 @@ async def read_chat_history(
 
     except Exception as e:
         raise to_http_error(e)
+
+
+@app.post("/roundtable")
+async def discuss(payload: roundtable.Command, request: Request):
+    owner = resolve_player_id(request, payload.player_id)
+    too_much("table:" + owner, 90)
+    if payload.action in ("open", "next", "speak"):
+        too_much("chat:" + owner)
+    offline = getattr(request.app.state, "simulated_table", None)
+    try:
+        data = await roundtables.handle(owner, payload, offline or roundtable.generate)
+    except roundtables.Conflict:
+        raise HTTPException(409, "Refresh discussion")
+    except PyMongoError:
+        raise HTTPException(503, "Discussion unavailable")
+    return {**data, "offline": offline is not None}
 
 
 @app.post("/reset-memory")

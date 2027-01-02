@@ -35,7 +35,7 @@ def test_casual_definitions_reach_player_before_generation_ends(monkeypatch):
     graph = service.create_workflow_graph().compile(checkpointer=InMemorySaver())
     monkeypatch.setattr(service, "_graph", graph)
     monkeypatch.setattr(nodes, "get_philosopher_response_chain",
-                        lambda: chains.get_philosopher_prompt() | model)
+                        lambda *, with_tools=True: chains.get_philosopher_prompt() | model)
     monkeypatch.setattr(nodes, "context", lambda *_: "excerpt")
     monkeypatch.setattr(nodes, "can_expand", lambda *_: True)
     monkeypatch.setattr(nodes.companions, "directives", lambda *_: [])

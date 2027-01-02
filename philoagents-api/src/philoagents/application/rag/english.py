@@ -374,6 +374,18 @@ def direct_context(speaker, query, vector=None, *, score_cache=None):
         return _render(hits, evidence)
 
 
+def with_requested_original(question: str, passage: str, body: str) -> str:
+    """Only reproduce a short, curated primary text after its evidence check."""
+    if "原文" not in question or re.search(r"不要|不必|不用|无需|不想|别.{0,5}原文", question):
+        return body
+    label, _, text = passage.partition("\n")
+    # Never print the model's locator, OCR or an arbitrary retrieved paragraph.
+    for row in _originals(subject_query(question)):
+        if label == reference(row) and text == row["text"] and text.rstrip("。") not in body:
+            return f"「{text}」{body}"
+    return body
+
+
 def _render(hits, evidence):
     passages = []
     for row, _ in hits:

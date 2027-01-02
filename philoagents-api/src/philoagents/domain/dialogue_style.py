@@ -19,12 +19,53 @@ _DETAIL = re.compile(
     r"详细|展开讲|展开说|细说|讲个故事|举几个|一步步|in detail|step by step", re.I
 )
 
+# Match a whole value question, not a substring of a request about an author,
+# a chapter or a technical term. "What is" by itself says nothing about whether
+# a player expects a citation.
+_VALUE = (
+    r"(?:真正的?|好的?|有意义的|值得过的|美好的|理想的)?(?:勇气|勇敢|爱|爱情|友谊|友情|亲情|幸福|快乐|痛苦|孤独|"
+    r"自由|正义|公平|善|善良|恶|美|美德|道德|真理|智慧|尊严|责任|诚实|信任|成功|失败|"
+    r"生命|人生|生活|一生|死亡|梦想|选择|善恶|对错|意义|成长|孤独感|耐心|自律|幸福感|善意|"
+    r"坚持|放弃|执着|执念|固执|逞强|懦弱|逃避|冲动|理性|自私|宽容|"
+    r"(?:人活着|活着|读书|工作|生命|人生|生活)的(?:意义|价值))"
+)
+_VALUE_QUESTION = re.compile(
+    r"(?:(?:换个话题|换个问题|聊点别的)[，,。]?)?(?:请问|你觉得|你认为|在你看来|对你来说|在?你眼中|在?你心中)?[，,]?"
+    rf"(?:(?:到底|究竟)?什么(?:才是|算是|是|算|叫做?){_VALUE}|{_VALUE}(?:到底|究竟)?是什么|"
+    rf"你(?:怎么|如何)(?:看待?|理解){_VALUE})(?:呢|啊|呀)?"
+    r"(?:[，,。？?](?:能不能|可以|能|请)?举个(?:例子|例)吗?)?[。？?!！]*"
+)
+_VALUE_EXAMPLE = re.compile(
+    rf"(?:那|可是|可)?(?:如果|假如|要是|比如)[^《》“”「」？?。！!\n]{{1,50}}[，,]?"
+    rf"(?:这|那|这样|这又)?(?:到底|究竟)?(?:算是?|是){_VALUE}[，,]?还是{_VALUE}(?:呢|啊)?[？?。]*"
+)
+_ENGLISH_VALUE_QUESTION = re.compile(
+    r"what (?:is|does) (?:courage|bravery|love|friendship|happiness|freedom|justice|fairness|"
+    r"wisdom|truth|virtue|beauty|the meaning of life)(?: mean)?(?: to you)?[?.!]*", re.I,
+)
+
+
+def open_value_question(text: str) -> bool:
+    return bool(
+        _VALUE_QUESTION.fullmatch(re.sub(r"\s+", "", text))
+        or _ENGLISH_VALUE_QUESTION.fullmatch(text.strip())
+    )
+
+
+def value_example(text: str, previous: str) -> bool:
+    """A hypothetical contrast can continue a reflection without resetting history."""
+    return bool(
+        open_value_question(previous) and _VALUE_EXAMPLE.fullmatch(text.strip())
+        and not RECALL_CUE.search(text) and not asks_for_source(text)
+        and not re.search(r"什么是|是什么|作者|理论|学说|说过|记载|史实|典故|章节|[第卷篇章]\d", text)
+    )
+
 
 def independent(text):
     text = text.strip()
     if RECALL_CUE.search(text) or text.startswith("关于「"):
         return False
-    if _SWITCH.search(text):
+    if _SWITCH.search(text) or open_value_question(text):
         return True
     # Keep short and referential follow-ups such as "那你为什么这么说？".
     return bool(
@@ -40,7 +81,8 @@ def independent(text):
 def asks_for_source(text):
     return bool(re.search(
         r"依据的作品|出处|根据哪|出自哪|哪本书|哪部作品|请.{0,6}引用|文献|原文|"
-        r"(?:cite|give|name) (?:your |the |a )?sources?|which (?:book|work)",
+        r"(?:给出|提供|注明|列出|标明|标注|附上)(?:一下|具体|相关|可靠|你的|的){0,3}(?:来源|依据|引文|引用)|"
+        r"(?:cite|give|name|provide) (?:your |the |a )?sources?|which (?:book|work)",
         text, re.I,
     ))
 
@@ -48,8 +90,29 @@ def asks_for_source(text):
 def research_question(text):
     """Use a bounded search step for independent factual turns, including named works."""
     return asks_for_source(text) or "《" in text or (
-        independent(text) and bool(re.search(r"什么是|是什么|what is", text, re.I))
+        not open_value_question(text) and independent(text)
+        and bool(re.search(r"什么是|是什么|what is", text, re.I))
     )
+
+
+_LENSES = {
+    "socrates": "挑出他用的一个词，换个情境试试它还算不算数。",
+    "plato": "用一个看得见的小比喻，试出他珍惜的是事物本身还是它在人前的样子。",
+    "aristotle": "看他反复过怎样的一天，久了会养成怎样的习惯。",
+    "confucius": "想想两人当面说这句话时，哪份好意最容易被听错。",
+    "newton": "把看见的事和猜测分开，找一个能区分两种解释的小变化。",
+    "hegel": "看他要从谁那里得到承认，这份承认又怎样束缚他。",
+    "marx": "看看谁安排他的时间、谁得到好处、代价落在谁身上。",
+    "nietzsche": "把旁人的掌声和嘲笑都拿掉，试试他还愿意为哪件事冒险。",
+    "turing": "设计一个只改一条线索的小测试，看能不能分辨两种解释。",
+    "von-neumann": "让双方换一下出手顺序，看第二个人会怎样回应。",
+    "kant": "把他想给自己的例外也许给对方，看看还能不能接受。",
+    "keynes": "分清眼前的余地和对明天的预期，试试哪种变化能让人改主意。",
+}
+
+
+def reflection_angle(speaker):
+    return _LENSES.get(speaker, "")
 
 
 def standalone_source_question(text):

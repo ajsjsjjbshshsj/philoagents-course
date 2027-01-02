@@ -19,7 +19,9 @@ from philoagents.application.conversation_service.workflow.chains import (
 from philoagents.application.conversation_service.workflow.state import PhilosopherState
 from philoagents.application.conversation_service.workflow.tools import get_tools
 from philoagents.application.rag import reranker
-from philoagents.application.rag.english import can_expand, context, direct_context, prefetch, subject_query
+from philoagents.application.rag.english import (
+    can_expand, context, direct_context, prefetch, subject_query, with_requested_original,
+)
 from philoagents.domain.readings import UnsupportedAnswer, check_reading, reading_for, source_guidance
 from philoagents.config import settings
 from philoagents.domain import debate
@@ -27,7 +29,8 @@ from philoagents.domain.daily import daily_directive
 from philoagents.infrastructure import companions
 from philoagents.domain.cast import GUESTS, PORTRAITS
 from philoagents.domain.dialogue_style import (
-    RECALL_CUE, asks_for_source, brevity, independent, research_question, standalone_source_question,
+    RECALL_CUE, asks_for_source, brevity, independent, open_value_question, reflection_angle,
+    research_question, standalone_source_question, value_example,
 )
 from philoagents.domain.emotion import DIALOGUE_START, EMOTIONS, public_text, visible_reply
 from philoagents.domain.source_checks import EvidenceRejection, check_source_reply, parse_decision
@@ -103,12 +106,22 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
     source_question = wants_source and not RECALL_CUE.search(latest.content)
     # A tool result can be the last message, but the original question still needs validation.
     reviewed = reading_for(speaker, latest.content) if portrait and latest is not None else None
+    # A request for a personal view needs no document. Keep reviewed readings,
+    # source requests, debate, daily prompts and tool results on their own paths.
+    casual = (portrait and not (match or reviewed or wants_source) and isinstance(messages[-1], HumanMessage)
+              and not latest.content.startswith("今日一问「"))
+    last_player = next((m.content for m in reversed(messages[:-1])
+                        if isinstance(m, HumanMessage) and isinstance(m.content, str)), "")
+    example = casual and value_example(latest.content, last_player)
+    reflection = example or (casual and open_value_question(latest.content))
     facts = state["philosopher_context"]
     planned = False
     direct = False
     note = None
     # One proactive lookup, then at most one agent-chosen lookup per player turn.
-    if portrait and isinstance(messages[-1], HumanMessage):
+    if reflection:
+        facts = ""
+    elif portrait and isinstance(messages[-1], HumanMessage):
         question = messages[-1].content
         note = reviewed
         if note:
@@ -127,17 +140,17 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
             if not facts:
                 terms = await _plan(state["philosopher_name"], question, config)
                 facts = await asyncio.to_thread(context, speaker, question, terms, **kwargs)
-            if not facts:
-                with measure("lookup") as evidence:
-                    if evidence is not None:
-                        evidence.decision = {"status": "insufficient", "reason": "no_candidates"}
-                raise InsufficientEvidence()
         elif note and can_expand(speaker, question) and not RECALL_CUE.search(question):
             # Even an informal reviewed topic can use the whole vector bank,
             # while leaving the second model slot available for correction.
             facts = await asyncio.to_thread(context, speaker, question, "") or facts
         else:
             facts = await asyncio.to_thread(context, speaker, question) or facts
+        if (source_question or planned) and not facts.strip():
+            with measure("lookup") as evidence:
+                if evidence is not None:
+                    evidence.decision = {"status": "insufficient", "reason": "no_candidates"}
+            raise InsufficientEvidence()
         if note and not planned and not source_question:
             facts = f"{facts}\n\n【核对要点】{note.reference}\n{note.summary}".strip()
     structured = bool(portrait and isinstance(messages[-1], HumanMessage) and
@@ -149,7 +162,9 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         facts = "\n\n".join(f"[{i}] {part}" for i, part in enumerate(passages, 1))
         if note:
             facts += f"\n\n【核对要点】{note.reference}\n{note.summary}"
-    if portrait and isinstance(messages[-1], ToolMessage):
+    if reflection:
+        conversation_chain = get_philosopher_response_chain(with_tools=False)
+    elif portrait and isinstance(messages[-1], ToolMessage):
         facts = state.get("initial_lookup") or facts
         conversation_chain = get_philosopher_response_chain(with_tools=False)
     elif structured:
@@ -185,8 +200,13 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
         # notes and prior role-play can otherwise steer the factual answer.
         messages = messages[next(i for i, m in enumerate(messages) if m is latest):]
         summary = ""
+    elif reflection and not example:
+        # Scope the prompt only. The actual history remains available for recall.
+        messages = [latest]
+        summary = ""
+        directives.append(SystemMessage(content=brevity(latest.content)))
     elif portrait and identity and latest is not None:
-        if independent(latest.content):
+        if not example and independent(latest.content):
             # A prompt-only cut: retain the latest question and its current tool calls.
             start = next(i for i, m in enumerate(messages) if m is latest)
             messages = messages[start:]
@@ -215,7 +235,16 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                else "没有充分证据时只返回【对白】资料不足。")
             + source_guidance(speaker, latest.content)
         )))
-    # A broad definition question may take the normal dialogue path after turn one.
+    if reflection:
+        focus = (
+            "沿用对方假设的情境，不改变给定的前提。指出一个会改变你判断的条件，说清两种判断的区别。"
+            if example else
+            "直接说你的判断，或从一个具体动作说起。避开套话。"
+        )
+        directives.append(SystemMessage(content=focus + reflection_angle(speaker) + (
+            "用对方的语言说一两句，别夹外语。只谈你的看法，举例用假设，不编亲身经历或历史事件。"
+            "不引书、不引用原话，也别解释检索过程。"
+        )))
     # Never opt search plans, checked readings, source drafts or revisions into streaming.
     live = (portrait and latest is not None and not (planned or reviewed or wants_source or closing or counterexample)
             and "《" not in latest.content)
@@ -277,7 +306,9 @@ async def conversation_node(state: PhilosopherState, config: RunnableConfig):
                     parse_decision, response.content, passages, question=subject_query(latest.content), proof=proof,
                     scorer=reranker.logits,
                 )
-                check_source_reply(latest.content, body, passages[source - 1])
+                selected = passages[source - 1]
+                check_source_reply(latest.content, body, selected)
+                body = with_requested_original(latest.content, selected, body)
             except EvidenceRejection as error:
                 # Receipts never carry drafts, model-provided reasons or raw quotes.
                 if evidence:

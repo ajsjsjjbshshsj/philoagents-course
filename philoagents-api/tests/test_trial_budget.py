@@ -83,6 +83,42 @@ def test_preserve_hold_on_bad_usage():
         b.Hold(request(model="unknown"))
 
 
+@pytest.mark.parametrize("critical", [True, False])
+@pytest.mark.parametrize("stream", [True, False])
+def test_qwen4_switch_shares_beijing_ledger_without_thinking(monkeypatch, critical, stream):
+    b.check_storage()
+    assert b.change(b.day(), 2_256_912)
+    monkeypatch.setattr(b.settings, "QWEN_MODEL", "qwen4-35b-a3b")
+    b.check_storage()
+    params = b.chat_parameters(critical=critical)
+    assert params == {"model": "qwen4-35b-a3b", "extra_body": {"enable_thinking": False}}
+    hold = b.Hold(request(model=params["model"], stream=stream, **params["extra_body"]))
+    assert hold.accepted and used() == 2_256_912 + hold.amount
+    event = b'{"usage":{"prompt_tokens":1000,"completion_tokens":100}}'
+    hold.buf.extend(b"data: " + event + b"\n\ndata: [DONE]\n" if stream else event)
+    hold.finish()
+    assert used() == 2_256_912 + 4_000 + 2_400
+    assert b.change(b.day(), 100_000_000 - used())
+    assert not b.Hold(request(model=b.QWEN4)).accepted
+    assert used() == 100_000_000
+
+
+def test_qwen4_rejects_unpriced_options_before_admission(monkeypatch):
+    monkeypatch.setattr(b.settings, "QWEN_MODEL", b.QWEN4)
+    b.check_storage()
+    for change in ({"enable_thinking": True}, {"enable_thinking": None},
+                   {"reasoning_effort": "low"}, {"model": "qwen3.8-flash"},
+                   {"model": b.FLASH}, {"max_tokens": 4096}):
+        with pytest.raises(ValueError):
+            b.Hold(request(**{"model": b.QWEN4, **change}))
+    assert used() == 0
+    monkeypatch.setattr(b.settings, "QWEN_BASE_URL", b.TOKENHUB)
+    with pytest.raises(RuntimeError):
+        b.check_storage()
+    with pytest.raises(ValueError):
+        b.chat_parameters()
+
+
 def test_local_and_production(monkeypatch):
     monkeypatch.setattr(b, "DB", "")
     monkeypatch.setattr(b.settings, "TRIAL_BUDGET_REQUIRED", False)

@@ -78,7 +78,8 @@ docker start philo-english-preview
 $env:PYTHONPATH = (Resolve-Path philoagents-api/src)
 $env:PYTHONUTF8 = '1'
 $env:PHASE2_LIVE_PORT = '18963'
-$env:PHASE2_ENV = (Resolve-Path ../secrets/tokenhub/philoagents-api.env)
+$env:PHASE2_ENV = (Resolve-Path ../secrets/bailian/philoagents-api.env)
+$env:PHASE2_DASHSCOPE_QWEN4 = '1'
 $env:PHASE2_CACHE = (Resolve-Path ../philoagents-socrates-3d/philoagents-api/.knowledge-cache)
 $env:PHASE2_LEDGER = Join-Path (Resolve-Path ../.socrates-3d-checks) 'phase2-live.sqlite3'
 $py = (Resolve-Path ../philoagents-course/philoagents-api/.venv/Scripts/python.exe)
@@ -88,7 +89,9 @@ if ($LASTEXITCODE -eq 0) { & $py tools/phase2/live.py }
 
 copy_index.py 只从回环地址 37242 上的 socrates3d_preview 复制生效的英文文献、向量及清单到 27962，不接触旧对话。服务启动时用“德尔斐的神谕”预热本地检索。检查 /health 返回 local、12 和 ready，再打开 3D 入口，确认按钮显示“真实对话”。
 
-示例使用腾讯云 TokenHub，日常对话用 GLM-5.3-Flash，辩论用 GLM-5.3。受限文件沿用 QWEN_API_KEY、QWEN_BASE_URL、QWEN_MODEL 三个变量名。请同时填写同一服务商的密钥、地址和模型名。TokenHub 的地址为 `https://tokenhub.tencentmaas.com/v1`，日常模型为 `glm-5.3-flash`。模型会收到相关文献、对话和允许引用的札记。仅使用测试资料，前端不需要密钥。预览使用独立 SQLite 账本，每个北京时间自然日按项目费率限制 1 元。结束请在服务终端按 Ctrl+C。
+使用北京区百炼配置时，将 `PHASE2_ENV` 指向该服务的受限文件，指定 `QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1` 和对应的 `QWEN_API_KEY`。设置 `$env:PHASE2_DASHSCOPE_QWEN4='1'` 即可仅对预览进程使用 `qwen4-35b-a3b` 并关闭思考。模型会收到相关文献、对话和允许引用的札记。仅使用测试资料，前端不需要密钥。预览使用独立 SQLite 账本，每个北京时间自然日按项目费率限制 1 元。结束请在服务终端按 Ctrl+C。
+
+在另一终端设置同一 `PHASE2_LIVE_PORT`、`PYTHONPATH` 和 `$env:DIALOGUE_LIVE='1'` 后，可运行 `& $py tools/phase2/verify_reflection.py (Join-Path $env:TEMP ("philo-reflection-" + [guid]::NewGuid()))`。该检查仅连接回环地址，会产生真实模型调用。默认每位角色使用一名合成游客，依次验证观点、假设追问、虚构文献拒答和换题恢复。
 
 在另一终端用独立浏览器会话检查连续三轮对白。先按上文设置 NODE_PATH，确认 18963 是本机真实模型服务。这会消耗模型额度。
 

@@ -61,8 +61,9 @@ def test_fusion_rejects_title_only_deduplicates_and_preserves_dense_fallback():
     ("请给出例子的出处。", "Work | private-search-token"),
     ("请给出例子的出处。", "malformed"),
     ("请给出例子的出处。", None),
-    # A first-turn definition may require evidence even with no explicit request for a source.
-    ("什么是正义？", "【对白】Work | private-search-token"),
+    # Technical definitions still require evidence even without an explicit source request.
+    ("什么是三段论？", "【对白】Work | private-search-token"),
+    ("《理想国》中什么是正义？", "【对白】Work | private-search-token"),
 ])
 def test_bounded_search_never_leaks_to_stream_prompt_or_memory(monkeypatch, question, plan):
     searches = []

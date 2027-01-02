@@ -29,7 +29,7 @@ def temporary_reply(speaker, reason):
     if reason == "timeout":
         notice += "（本轮等待超时，未保存。）"
     if reason == "insufficient_evidence":
-        notice = "手边的资料还不足以核实这一点。可以换个说法，或补充作品和章节。（本轮未保存。）"
+        notice = "这点我还找不到可靠的依据。可以补充书名或章节，也可以直接问「你怎么看……」继续聊。（本轮未保存。）"
     if reason == "unconfirmed_source" and speaker in READINGS:
         note = READINGS[speaker]
         notice = f"本轮回答未能核实，未保存。编者导读（{note.reference}）\n{note.summary}"

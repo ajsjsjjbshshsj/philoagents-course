@@ -31,6 +31,10 @@ def run():
         raise SystemExit("Missing chat model key")
     base = config.get("QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
     model = config.get("QWEN_MODEL", "qwen3.8-flash")
+    if os.environ.get("PHASE2_DASHSCOPE_QWEN4") == "1":
+        if base.rstrip("/") != "https://dashscope.aliyuncs.com/compatible-mode/v1":
+            raise SystemExit("Qwen4 requires a Beijing DashScope profile")
+        model = "qwen4-35b-a3b"
     os.environ.update(
         MONGO_URI="mongodb://127.0.0.1:27962/?directConnection=true&serverSelectionTimeoutMS=3000",
         MONGO_DB_NAME="phase2_live",
@@ -93,8 +97,8 @@ def run():
             "<head>",
             "<head><script>window.PHILOAGENTS_API_URL=location.origin</script>",
         )
-        provider = "腾讯云 TokenHub" if base.rstrip("/") == trial_budget.TOKENHUB else "百炼 Qwen"
-        html = html.replace("腾讯云 TokenHub", provider)
+        provider = "腾讯云 TokenHub" if base.rstrip("/") == trial_budget.TOKENHUB else "阿里云百炼"
+        html = html.replace("腾讯云 TokenHub", provider).replace("阿里云百炼", provider)
         html = html.replace("开始漫游", "开始漫游 · 真实对话").replace(
             "</h1>", f"</h1><p>本机测试 · 对话内容将发往{provider} · 请勿输入隐私</p>", 1
         )

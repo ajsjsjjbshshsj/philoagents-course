@@ -20,10 +20,13 @@ DASHSCOPE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 TOKENHUB = "https://tokenhub.tencentmaas.com/v1"
 FLASH = "glm-5.3-flash"
 STRONG = "glm-5.3"
+QWEN4 = "qwen4-35b-a3b"
 # Units per token, assuming no free credits or cache discounts.
 # https://cloud.tencent.com/document/product/1823/130055
 PRICES = {
     (DASHSCOPE, "qwen3.8-flash"): (8, 27),
+    # Beijing, standard inference. https://help.aliyun.com/zh/model-studio/qwen4-35b-a3b
+    (DASHSCOPE, QWEN4): (4, 24),
     (TOKENHUB, FLASH): (8, 28),
     (TOKENHUB, STRONG): (80, 280),
 }
@@ -34,8 +37,7 @@ def chat_parameters(*, critical=False):
     model = settings.QWEN_MODEL
     if base == TOKENHUB and model == FLASH:
         return dict(model=STRONG if critical else FLASH, extra_body={"reasoning_effort": "low"})
-    if base == DASHSCOPE and model == "qwen3.8-flash":
-        # The legacy backend needs this switch to match its original price cap.
+    if base == DASHSCOPE and model in ("qwen3.8-flash", QWEN4):
         return dict(model=model, extra_body={"enable_thinking": False})
     raise ValueError("Unsupported chat endpoint or model")
 
@@ -85,7 +87,10 @@ class Hold:
             or request.url != httpx.URL(base + "/chat/completions")
             or payload.get("n", 1) != 1
             or payload.get("enable_search")
-            or (base == DASHSCOPE and payload.get("enable_thinking") is not False)
+            or (base == DASHSCOPE and (
+                payload.get("model") != settings.QWEN_MODEL
+                or payload.get("enable_thinking") is not False or "reasoning_effort" in payload
+            ))
             or (base == TOKENHUB and (
                 payload.get("reasoning_effort") != "low" or "enable_thinking" in payload
             ))
